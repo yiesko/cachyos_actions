@@ -90,8 +90,33 @@ if ! bash "${SCRIPTS_DIR}/apply-patches.sh" "$SRCDIR" "$MAJOR_MINOR" ${EXTRA_PAT
   fi
   exit $rc
 fi
+# Rust toolchain must be in PATH before configure-kernel.sh runs
+# olddefconfig: Kconfig probes for rustc/bindgen at config time and
+# silently drops CONFIG_RUST (and dependents such as the Rust binder
+# driver) when they are missing. Download the base config first so
+# ensure-rust-bindgen.sh can see CONFIG_RUST=y and install it; the
+# configure step below re-downloads the same file before toggling.
+BASE_CONFIG_URL="https://raw.githubusercontent.com/CachyOS/linux-cachyos/master/${PKGBUILD_DIR}/config"
+curl -fL --retry 3 --retry-delay 5 "$BASE_CONFIG_URL" -o "${SRCDIR}/.config"
+BASE_RUST="$(grep -c '^CONFIG_RUST=y' "${SRCDIR}/.config" || true)"
+BASE_BINDER_RUST="$(grep -c '^CONFIG_ANDROID_BINDER_IPC_RUST=y' "${SRCDIR}/.config" || true)"
+bash "${SCRIPTS_DIR}/ensure-rust-bindgen.sh" "$SRCDIR"
+[[ -d "$HOME/.cargo/bin" ]] && export PATH="$HOME/.cargo/bin:$PATH"
+
 KCONFIG_MODE="${KCONFIG_MODE:-generic}" \
 bash "${SCRIPTS_DIR}/configure-kernel.sh" "$SRCDIR" "$PKGBUILD_DIR" "$SCHEDULER" "$ISA_NUM"
+
+# Fail loudly if olddefconfig silently dropped Rust symbols the base
+# config asked for (toolchain missing at config time).
+if [[ "$BASE_RUST" != "0" ]] && ! grep -q '^CONFIG_RUST=y' "${SRCDIR}/.config"; then
+  echo "error: base config requested CONFIG_RUST=y but it was dropped by olddefconfig - rustc/bindgen missing at config time (see ensure-rust-bindgen.sh)." >&2
+  exit 1
+fi
+if [[ "$BASE_BINDER_RUST" != "0" ]] && ! grep -q '^CONFIG_ANDROID_BINDER_IPC_RUST=y' "${SRCDIR}/.config"; then
+  echo "error: base config requested ANDROID_BINDER_IPC_RUST=y but it was dropped by olddefconfig - see CONFIG_RUST check above." >&2
+  exit 1
+fi
+
 bash "${SCRIPTS_DIR}/ensure-rust-bindgen.sh" "$SRCDIR"
 
 printf 'srcdir=%s\nmajor_minor=%s\n' "$SRCDIR" "$MAJOR_MINOR" >> "$OUT_FILE"

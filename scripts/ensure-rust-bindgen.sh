@@ -73,7 +73,18 @@ persist_path() {
 }
 
 if have dnf; then
-  dnf install -y rust cargo clang rust-bindgen
+  dnf install -y rust cargo clang bindgen-cli
+  # Kconfig's rust_is_available.sh also requires the core library
+  # sources in the rustc sysroot, which Fedora's system rustc does not
+  # ship (no package provides them). Fall back to a rustup toolchain
+  # for this user when the Fedora sysroot lacks them.
+  if [[ ! -e "$(rustc --print sysroot)/lib/rustlib/src/rust/library/core/src/lib.rs" ]]; then
+    if ! have rustup; then
+      curl -fsSL "${FETCH_RETRY[@]}" https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --profile minimal
+    fi
+    persist_path "${HOME}/.cargo/bin"
+    rustup component add rust-src
+  fi
 elif have apt-get; then
   if ! have rustc || ! have cargo; then
     curl -fsSL "${FETCH_RETRY[@]}" https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --profile minimal
@@ -109,8 +120,16 @@ rustc --version || true
 bindgen --version || true
 
 # Kernel-sanctioned check: verifies rustc/bindgen versions AND rust-src.
-if ! make -C "$SRCDIR" rustavailable; then
-  echo "error: 'make rustavailable' failed - Rust toolchain unusable for this tree." >&2
-  exit 1
+# Needs a resolved include/config/auto.conf; when called before the
+# configure step (prepare-kernel-source.sh installs the toolchain
+# first so olddefconfig can see it), defer the check to the post-
+# configure call instead of failing on the missing generated file.
+if [[ -f "${SRCDIR}/include/config/auto.conf" ]]; then
+  if ! make -C "$SRCDIR" rustavailable; then
+    echo "error: 'make rustavailable' failed - Rust toolchain unusable for this tree." >&2
+    exit 1
+  fi
+  echo "make rustavailable: OK"
+else
+  echo "NOTE: include/config/auto.conf not generated yet - skipping 'make rustavailable' (checked after configure)."
 fi
-echo "make rustavailable: OK"

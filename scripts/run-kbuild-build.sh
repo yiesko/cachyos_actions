@@ -161,6 +161,11 @@ elif (( _prepare_rc != 0 )); then
   exit $_prepare_rc
 fi
 
+# ensure-rust-bindgen may have installed a rustup toolchain under
+# ~/.cargo/bin during prepare; that export does not propagate from
+# the prepare child shell, so add it here for the packaging passes.
+[[ -d "$HOME/.cargo/bin" ]] && export PATH="$HOME/.cargo/bin:$PATH"
+
 SRCDIR="$(find "${ROOT_DIR}/kernel-src" -maxdepth 1 -mindepth 1 -type d -name 'cachyos-*' -print -quit)"
 if [[ -z "${SRCDIR:-}" ]]; then
   echo "error: no cachyos-* source tree under ${ROOT_DIR}/kernel-src after prepare." >&2
