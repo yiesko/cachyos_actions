@@ -40,6 +40,7 @@ if [[ "${DRY_RUN:-0}" == "1" || "${DRY_RUN:-}" == "true" ]]; then
 fi
 
 failed=0
+download_failed=0
 PATCH_TMPDIR="$(mktemp -d)"
 trap 'rm -rf "$PATCH_TMPDIR"' EXIT
 for p in "$@"; do
@@ -52,6 +53,7 @@ for p in "$@"; do
   if ! curl -fsSL --retry 8 --retry-delay 10 --retry-max-time 300 --retry-all-errors "${PATCHSRC}/${p}" -o "$tmp_patch"; then
     echo "FAIL: $fname (download failed: ${PATCHSRC}/${p})" >&2
     printf '%s\t%s\t%s\t%s\n' "$p" "unknown" "${PATCHSRC}/${p}" "download-failed" >> "$PROVENANCE_RECORD" 2>/dev/null || true
+    download_failed=1
     failed=1
     continue
   fi
@@ -75,6 +77,10 @@ done
 rm -rf "$PATCH_TMPDIR"
 trap - EXIT
 
+if (( download_failed )); then
+  echo "One or more patches failed to download." >&2
+  exit 1
+fi
 if (( failed == 2 )); then
   echo "::warning::One or more patches rejected — treating as skipped (drift: series ${MAJOR} vs src ${SRCDIR}). See provenance.json skipped_reason." >&2
   exit 2
