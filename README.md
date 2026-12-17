@@ -108,7 +108,7 @@ release notes. Verify any sentence there against it:
 |---|---|
 | Variant / scheduler / base tag | `variants.<id>.src_tag` + per-cell `pkgbuild_dir`, `scheduler` |
 | Exact upstream commits | `variants.<id>.linux_commit` (`CachyOS/linux` tag), `.pkgbuild_sha` (`linux-cachyos` PKGBUILD), `.patches_sha` (`kernel-patches` series); per-cell `upstream.upstream_head` for Arch cells |
-| “GPG-verified” source | per-cell `source`: tarball URL + `tarball_sha256` + `gpg_verify` outcome. Keys are CachyOS's published ones, as declared in the upstream PKGBUILD `validpgpkeys`: `E18447AC…B63C4` (Eric Naim) and `E8B9AA39…654FE` (Peter Jung). Verification is strict — a failed check aborts the cell |
+| “GPG-verified” source | per-cell `source`: tarball URL + `tarball_sha256` + `gpg_verify` outcome. Keys are CachyOS's published ones, as declared in the upstream PKGBUILD `validpgpkeys`: `E18447AC…B63C4` (Eric Naim), `E8B9AA39…654FE` and `FA8F4EED…BCA90F` (Peter Jung). Verification is strict — a failed check aborts the cell |
 | Patches applied | per-cell `patches[]`: exact `kernel-patches` path + SHA256 + result. Note: patches are served over TLS, not GPG-signed upstream |
 | Kernel config | per-cell `config`: base/final `.config` SHA256 + `kernelrelease` + toggles (scheduler, ISA, HZ, preempt, LTO) |
 | Toolchain / runner | per-cell `toolchain` (gcc/clang/rustc/bindgen) + `runner` + `built_at_utc` |
