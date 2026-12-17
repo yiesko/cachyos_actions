@@ -1,0 +1,9 @@
+# CachyOS kernel auto-updater configuration.
+# Install as /etc/cachyos-updater.conf (root-owned). All values optional;
+# the defaults shown here are what the script uses when a key is absent.
+VARIANT=cachyos-bore
+ISA=
+KEEP=2
+REBOOT=never
+STATE_DIR=/var/lib/cachyos-updater
+MOKDIR=/etc/pki/cachyos-mok

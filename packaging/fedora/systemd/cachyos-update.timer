@@ -1,0 +1,13 @@
+[Unit]
+Description=Check for CachyOS kernel updates twice a week
+
+[Timer]
+# The weekly matrix builds Mon+Thu 06:00 UTC and takes ~6.5h, so check
+# at midday BRT on Tue/Fri, after the fresh release is published.
+OnCalendar=Tue,Fri 12:00
+RandomizedDelaySec=15min
+Persistent=true
+Unit=cachyos-update.service
+
+[Install]
+WantedBy=timers.target
