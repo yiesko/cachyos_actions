@@ -210,8 +210,25 @@ jobs:
           path: cells
           merge-multiple: true
 
+      - name: Organize packages
+        run: |
+          mkdir -p pkgs
+          # upload-artifact preserves directory structure, so packages
+          # arrive nested (cells/out/*.rpm), not flat in cells/ -
+          # collect them recursively like the weekly collector does.
+          find cells -type f \( -name '*.rpm' -o -name '*.deb' \) -exec mv -v {} pkgs/ \;
+          shopt -s nullglob
+          staged=(pkgs/*.rpm pkgs/*.deb)
+          shopt -u nullglob
+          echo "staged ${#staged[@]} package file(s)"
+          ls -la pkgs
+          if (( ${#staged[@]} == 0 )); then
+            echo "::error::no packages staged - refusing to create an empty release"
+            exit 1
+          fi
+
       - name: Checksums
-        working-directory: cells
+        working-directory: pkgs
         run: |
           shopt -s nullglob
           pkgs=(*.rpm *.deb)
@@ -234,12 +251,12 @@ jobs:
           python3 scripts/render-release.py \
             --mode custom \
             --cells cells \
-            --out cells \
+            --out pkgs \
             --notes release-notes.md \
             --resolve "$RESOLVE_JSON" \
             --inputs "$INPUTS_JSON" \
             --workflow custom-kernel.yml
-          test -s cells/provenance.json || { echo "::error::provenance.json is empty" >&2; exit 1; }
+          test -s pkgs/provenance.json || { echo "::error::provenance.json is empty" >&2; exit 1; }
           test -s release-notes.md || { echo "::error::release-notes.md is empty" >&2; exit 1; }
           cat release-notes.md
 
@@ -254,7 +271,7 @@ jobs:
           # is pinned in provenance.json + the notes body instead.
           tag="custom-${{ inputs.variant }}-${{ needs.resolve.outputs.isa_label }}-${{ inputs.lto }}-${{ github.run_number }}"
           shopt -s nullglob
-          files=(cells/*)
+          files=(pkgs/*)
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "::warning::Release $tag already exists — deleting to allow clean recreation" >&2
             gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || gh release delete "$tag" --yes 2>/dev/null || true
