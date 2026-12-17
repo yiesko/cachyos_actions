@@ -251,13 +251,24 @@ jobs:
             ccache-kbuild-${{ matrix.variant }}-${{ matrix.isa }}-
             ccache-kbuild-
 
+      - name: Compute Rust toolchain cache key
+        id: rustcache
+        run: echo "key=rust-toolchain-v2-$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+
       - name: Cache rustup/cargo toolchain (bindgen)
         uses: actions/cache@v6
         with:
           path: |
             ~/.cargo
             ~/.rustup
-          key: rust-toolchain-stable-v1
+          # Monthly key: actions/cache entries are immutable per key,
+          # so a static key would freeze the toolchain forever and it
+          # would eventually fall outside the version range future
+          # kernels accept. Bump vN to force invalidation; the prefix
+          # restore-key falls back to the newest previous month.
+          key: ${{ steps.rustcache.outputs.key }}
+          restore-keys: |
+            rust-toolchain-v2-
 
       - name: Build .deb + .rpm from one compile
         id: build
