@@ -52,7 +52,12 @@ export KBUILD_BUILD_USER="${VARIANT}"
 # USE_LTO=thin|thin-dist|full -> build with the LLVM toolchain so the
 # LTO_CLANG_* config options selected by configure-kernel.sh actually
 # apply (kbuild needs clang/lld, not just the .config bits).
-MAKE_ARGS=(-j"$(nproc)")
+# INSTALL_MOD_STRIP=1 strips module debug info at install time
+# (scripts/Makefile.modinst: strip --strip-debug, keeping .BTF and
+# runtime symbols). DEBUG_INFO itself is mandatory for
+# DEBUG_INFO_BTF/sched-ext, but shipping it in the .deb would push the
+# kernel package past GitHub's 2 GiB release-asset limit.
+MAKE_ARGS=(-j"$(nproc)" INSTALL_MOD_STRIP=1)
 if [[ "${USE_LTO:-none}" != "none" ]]; then
   MAKE_ARGS+=(LLVM=1)
 fi
