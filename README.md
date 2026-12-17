@@ -256,8 +256,8 @@ validate-patches.yml  PR gate: shellcheck + patch dry-runs per scheduler, no com
   at build time using the exact same mapping as upstream PKGBUILDs.
 - Kernel configuration replicates upstream's `prepare()` toggles
   (scheduler, ISA level via `_processor_opt=generic_vN`, 1000 Hz, THP…).
-- Optional Clang ThinLTO/Full (`lto_variants`, default: the 6 desktop
-  variants `cachyos,cachyos-bore,cachyos-eevdf,cachyos-rt-bore,cachyos-deckify,cachyos-rc`)
+- Optional Clang ThinLTO/Full (`lto_variants`, default: every variant,
+  `cachyos,cachyos-bore,cachyos-eevdf,cachyos-rt-bore,cachyos-deckify,cachyos-rc,cachyos-bmq,cachyos-hardened,cachyos-server,cachyos-lts`)
   as extra kbuild cells next to the GCC ones, suffixed `-thin`/`-full` (plus your
   builder tag, e.g. `7.2.4-cachyos-v3-thin-yieskow` in `uname -r`); the
   legacy `build_lto=true` flips the whole kbuild run to ThinLTO instead.
@@ -279,7 +279,7 @@ Mon+Thu cron run it:
 | `variants` | comma-separated ids (blank = all enabled), e.g. `cachyos-bore` |
 | `isa_levels` | comma-separated levels, e.g. `v2,v3` (blank = all) |
 | `build_lto` | Clang ThinLTO for ALL kbuild cells (slower, memory-hungry; legacy whole-run mode) |
-| `lto_variants` | Variants gaining extra ThinLTO+Full kbuild cells alongside GCC (default: `cachyos,cachyos-bore,cachyos-eevdf,cachyos-rt-bore,cachyos-deckify,cachyos-rc`; Arch excluded — makepkg pins LTO per PKGBUILD) |
+| `lto_variants` | Variants gaining extra ThinLTO+Full kbuild cells alongside GCC (default: every variant — `cachyos,cachyos-bore,cachyos-eevdf,cachyos-rt-bore,cachyos-deckify,cachyos-rc,cachyos-bmq,cachyos-hardened,cachyos-server,cachyos-lts`; Arch excluded — makepkg pins LTO per PKGBUILD) |
 | `builder_suffix` | Builder tag in `uname -r` (default `-yieskow`; blank = none; bare `yieskow` auto-becomes `-yieskow`; kbuild-only, Arch ignores) |
 | `publish_repo` | publish RPMs as a browsable DNF repo on GitHub Pages |
 | `force_rebuild` | bypass the freshness gate (rebuild even if unchanged) |

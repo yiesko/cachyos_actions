@@ -34,8 +34,8 @@
 #                  ignored for rt/rt-bore schedulers, like upstream
 #   hz             mirrors `_HZ_ticks` (default 1000 everywhere upstream
 #                  except the server folder, which ships 300)
-#   min_isa        optional x86-64 level floor (COPR docs: everything
-#                  needs v3 except lts/server, which need only v2)
+#   min_isa        optional x86-64 level floor (none set: every variant
+#                  is built for v1..v4; add one to skip lower levels)
 #
 # We never vendor CachyOS's kernel source or patches here - every run
 # downloads them fresh from CachyOS's repos. This file only declares
@@ -96,7 +96,6 @@ variants:
       Long-term-support series (resolved live from its PKGBUILD).
       BORE by default here, like the COPR LTS package; the 6.18 bore
       patch applies cleanly on the LTS tarball.
-    min_isa: v2
     enabled: true
 
   - id: cachyos-hardened
@@ -118,7 +117,6 @@ variants:
     description: >-
       Server tuning: EEVDF with LAZY preemption, 300 Hz tick and
       _cachy_config OFF, straight from its PKGBUILD defaults.
-    min_isa: v2
     enabled: true
 
   # --- hardware-targeted --------------------------------------------------
