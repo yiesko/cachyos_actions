@@ -129,6 +129,12 @@ esac
 # Transparent hugepages: "always", matching CachyOS's default.
 cfg -d TRANSPARENT_HUGEPAGE_MADVISE -e TRANSPARENT_HUGEPAGE_ALWAYS
 
+# Active LSM list: upstream CachyOS configs leave SELinux compiled in
+# but out of CONFIG_LSM, which breaks Fedora userland expectations
+# (podman fuse-overlayfs copy-up of security.selinux xattrs fails with
+# EPERM from a user namespace). Use the Fedora stock ordering.
+cfg --set-str LSM "lockdown,yama,integrity,selinux,bpf,landlock,ipe"
+
 # Link-time optimization - mirrors the `case "$_use_llvm_lto" in` block
 # in the PKGBUILD's prepare() (verified Aug 2026). Requires the LLVM
 # toolchain: the cell wrappers export LLVM=1 to make when USE_LTO is
