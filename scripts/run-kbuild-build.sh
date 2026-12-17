@@ -102,7 +102,8 @@ if (( ${#APT[@]} )); then
 fi
 
 # Fail fast on a full disk: a kernel tree + 2 packaging passes needs
-# ~25 GB; GitHub runners only have ~14 GB free AFTER the cleanup step.
+# ~12 GB or more; GitHub runners only have ~14 GB free AFTER the cleanup
+# step, so the 12 GB floor below is the hard minimum observed to work.
 echo "--- disk preflight ---"
 df -h / /tmp
 avail_kb="$(df -k / --output=avail | tail -n1 | tr -d ' ')"
