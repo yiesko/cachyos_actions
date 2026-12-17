@@ -16,10 +16,11 @@
 #                  PER-PKGBUILD, not global - e.g. the flagship applies
 #                  NO BORE patch for its own 'cachyos' default (its
 #                  shipped kernels are pure EEVDF; the `-e SCHED_BORE`
-#                  line in their prepare() is a silent no-op there),
-#                  while deckify DOES apply the BORE patch for its
-#                  'cachyos' default. Never assume; copy what the
-#                  folder actually does.
+#                  line in their prepare() is a silent no-op there).
+#                  Only the bore folder's case includes 'cachyos' in the
+#                  BORE group; every other folder's cachyos default gets
+#                  no bore patch. Never assume; copy what each folder
+#                  actually does.
 #   src_tag        auto-resolved per variant from that folder's live
 #                  PKGBUILD (_major/_minor/_tagrel, or _rcver for -rc
 #                  series). Several variants track their OWN series:
@@ -47,9 +48,9 @@ variants:
     scheduler: cachyos
     patches: []
     description: >-
-      Flagship kernel, currently Linux 7.2.0. Pure EEVDF upstream (its
-      PKGBUILD applies no scheduler patches for the 'cachyos' default);
-      Clang ThinLTO/AutoFDO remain makepkg-side only.
+      Flagship kernel (series resolved live from its PKGBUILD each run).
+      Pure EEVDF upstream (its PKGBUILD applies no scheduler patches for
+      the 'cachyos' default); Clang ThinLTO/AutoFDO remain makepkg-side only.
     enabled: true
 
   # --- scheduler-focused ----------------------------------------------
@@ -72,12 +73,7 @@ variants:
     scheduler: bmq
     patches: ["sched/0001-prjc-cachy.patch"]
     description: "Project C's BMQ scheduler (SCHED_ALT/SCHED_BMQ). No sched-ext."
-    # DISABLED 2026-09-12: sched/0001-prjc-cachy.patch (7.2 series) stopped
-    # applying on cachyos-7.2.4-1 (Hunk #27 in kernel/sched/fair.c
-    # rejected) - upstream drift, CachyOS's own PKGBUILD fails identically.
-    # Re-enable (enabled: true) once the 7.2 prjc patch applies cleanly
-    # against the folder's live source tag again.
-    enabled: false
+    enabled: true
 
   # --- real-time --------------------------------------------------------
   - id: cachyos-rt-bore
@@ -103,9 +99,8 @@ variants:
     scheduler: hardened
     patches: ["sched/0001-bore-cachy.patch", "misc/0001-hardened.patch"]
     description: >-
-      Hardened config + hardening patches over BORE. Tracks its own
-      series (currently 7.1.x, where its patches live - the hardened
-      patch does not exist on 7.2 yet).
+      Hardened config + hardening patches over BORE. Tracks the main
+      series like the flagship (resolved live from its PKGBUILD).
     enabled: true
 
   - id: cachyos-server
@@ -126,19 +121,12 @@ variants:
     pkgbuild_dir: linux-cachyos-deckify
     scheduler: cachyos
     patches:
-      - "sched/0001-bore-cachy.patch"
       - "misc/0001-acpi-call.patch"
       - "misc/0001-handheld.patch"
     description: >-
-      Handheld gaming build (Steam Deck support, MSI Claw HID). Unlike
-      the flagship, its PKGBUILD DOES apply the BORE patch for the
-      'cachyos' scheduler, plus two unconditional misc patches.
-    # Auto-skip note 2026-09-18: misc/0001-handheld.patch (7.2 series,
-    # commit edb006d) now targets cachyos-7.2.6-1 and drifts on the live
-    # tag cachyos-7.2.3-2 (15 hunks). Cells are auto-skipped with an
-    # explicit notice in the release (see provenance.json
-    # skipped_reason) instead of failing the pipeline. Remove this note
-    # once the folder bumps to 7.2.6.
+      Handheld gaming build (Steam Deck support, MSI Claw HID). Ships
+      two unconditional misc patches; its default 'cachyos' scheduler
+      gets no scheduler patch (EEVDF, like the flagship).
     enabled: true
 
   # --- release candidates ---------------------------------------------------
