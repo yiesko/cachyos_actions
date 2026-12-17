@@ -172,6 +172,22 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
+      - name: Compute Rust toolchain cache key
+        id: rustcache
+        run: echo "key=rust-toolchain-v2-$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache rustup/cargo toolchain (bindgen)
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo
+            ~/.rustup
+          # Monthly key, same scheme as weekly-build.yml/custom-kernel.yml:
+          # a static key would freeze the toolchain forever.
+          key: ${{ steps.rustcache.outputs.key }}
+          restore-keys: |
+            rust-toolchain-v2-
+
       - name: Cache CachyOS source tarballs by tag
         uses: actions/cache@v6
         with:
@@ -246,6 +262,13 @@ jobs:
           elif (( _rc != 0 )); then
             exit $_rc
           fi
+          echo "--- ensuring Rust toolchain (Kconfig probes it during olddefconfig) ---"
+          # configure-kernel.sh asserts CONFIG_RUST=y survives when the
+          # base config asks for it; without the toolchain in PATH the
+          # symbol silently drops and that assert (correctly) fails.
+          curl -fL --retry 3 --retry-delay 5 "https://raw.githubusercontent.com/CachyOS/linux-cachyos/master/${PKGBUILD_DIR}/config" -o "${SRCDIR}/.config"
+          bash scripts/ensure-rust-bindgen.sh "$SRCDIR"
+          [[ -d "$HOME/.cargo/bin" ]] && export PATH="$HOME/.cargo/bin:$PATH"
           echo "--- config smoke test (all 4 ISA levels) ---"
           for isa in 1 2 3 4; do
             echo "== ISA v${isa} =="

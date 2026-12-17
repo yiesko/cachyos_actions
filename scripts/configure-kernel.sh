@@ -36,6 +36,11 @@ if [[ ! -s "${SRCDIR}/.config" ]]; then
   echo "error: downloaded base config is missing or empty (${CONFIG_URL})." >&2
   exit 1
 fi
+# Remember which Rust symbols the base config requested, so a silent
+# olddefconfig drop (toolchain missing at config time) can fail loudly
+# after the resolution below instead of shipping a kernel without it.
+BASE_RUST="$(grep -c '^CONFIG_RUST=y' "${SRCDIR}/.config" || true)"
+BASE_BINDER_RUST="$(grep -c '^CONFIG_ANDROID_BINDER_IPC_RUST=y' "${SRCDIR}/.config" || true)"
 # Provenance: hash of the upstream base config before our toggles.
 BASE_CONFIG_SHA256="unknown"
 if command -v sha256sum >/dev/null 2>&1; then
@@ -177,6 +182,23 @@ cfg \
 
 echo "Resolving dependent config options (olddefconfig) ..."
 make olddefconfig >/dev/null
+
+# Fail loudly if olddefconfig dropped Rust symbols the base config
+# asked for: Kconfig probes for rustc/bindgen/rust-src at config time
+# and silently disables RUST (plus dependents such as the Rust binder
+# driver) when the toolchain is missing or unusable. Callers must run
+# ensure-rust-bindgen.sh first (prepare-kernel-source.sh does).
+if [[ "$BASE_RUST" != "0" ]] && ! grep -q '^CONFIG_RUST=y' .config; then
+  echo "error: base config requested CONFIG_RUST=y but it was dropped by olddefconfig - install a usable Rust toolchain (scripts/ensure-rust-bindgen.sh) before configuring." >&2
+  exit 1
+fi
+if [[ "$BASE_BINDER_RUST" != "0" ]] && ! grep -q '^CONFIG_ANDROID_BINDER_IPC_RUST=y' .config; then
+  echo "error: base config requested ANDROID_BINDER_IPC_RUST=y but it was dropped by olddefconfig - see the CONFIG_RUST check above." >&2
+  exit 1
+fi
+if [[ "$BASE_RUST" != "0" ]]; then
+  echo "CONFIG_RUST=y retained after olddefconfig."
+fi
 
 KERNELRELEASE="$(make -s kernelrelease 2>/dev/null || echo unknown)"
 echo "Kernel config ready: ${KERNELRELEASE}"

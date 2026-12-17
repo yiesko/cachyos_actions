@@ -9,8 +9,9 @@
 # PKGBUILD's own makedepends pull them in.
 #
 # Strategy per distro family:
-#   - Fedora: distro packages (dnf install rust cargo clang rust-bindgen)
-#     - coherent, prebuilt, fast.
+#   - Fedora: distro packages (dnf install rust cargo clang bindgen-cli)
+#     - coherent, prebuilt, fast; falls back to rustup when the Fedora
+#       sysroot lacks the core sources Kconfig requires.
 #   - Debian/Ubuntu: rustup (stable) + `cargo install --locked bindgen-cli`
 #     - apt's rustc/bindgen are too old for current kernels; rustup is
 #       what the kernel docs themselves recommend for development builds.
