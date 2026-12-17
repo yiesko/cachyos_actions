@@ -206,8 +206,12 @@ def fetch_last_manifest(repo: str) -> tuple[str, dict | None]:
         return None, None
     try:
         url = f"https://api.github.com/repos/{repo}/releases/latest"
-        req = urllib.request.Request(url, headers={"User-Agent": "cachyos-matrix-script",
-                                                   "Accept": "application/vnd.github+json"})
+        headers = {"User-Agent": "cachyos-matrix-script",
+                   "Accept": "application/vnd.github+json"}
+        token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        req = urllib.request.Request(url, headers=headers)
         with urllib.request.urlopen(req, timeout=30) as resp:
             rel = json.load(resp)
         tag = (rel.get("tag_name") or "").strip()
