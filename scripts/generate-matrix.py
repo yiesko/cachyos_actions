@@ -339,13 +339,17 @@ def main():
             # follow --build-lto (legacy whole-run mode); otherwise the
             # --lto-variants gain extra thin+full kbuild duplicates.
             base_lto = "thin" if args.build_lto else "none"
+            cell_patches = list(variant.get("patches", []))
+            if base_lto != "none":
+                # Upstream PKGBUILDs add misc/dkms-clang.patch when _is_lto_kernel
+                cell_patches.append("misc/dkms-clang.patch")
             include.append({
                 "variant": variant["id"],
                 "pkgbuild_dir": pbd,
                 "scheduler": variant["scheduler"],
                 # Space-separated so workflows can pass it as a single
                 # env var straight into the patch applier.
-                "patches": " ".join(variant.get("patches", [])),
+                "patches": " ".join(cell_patches),
                 "cachy_config": "yes" if variant.get("cachy_config", True) else "no",
                 "preempt": variant.get("preempt", "full"),
                 "hz": variant.get("hz", 1000),
@@ -364,7 +368,8 @@ def main():
                 for flavor in ("thin", "full"):
                     dup = dict(include[-1])
                     dup.update({"lto": flavor, "suffix": f"-{flavor}",
-                                "lto_dup": True})
+                                "lto_dup": True,
+                                "patches": " ".join(cell_patches + ["misc/dkms-clang.patch"])})
                     include.append(dup)
 
     unknown_lto = lto_wanted - {v["id"] for v in variants_cfg["variants"]}

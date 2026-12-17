@@ -141,6 +141,10 @@ def main():
     # weekly matrix (`v3`); tuned builds get `vN-tuning` (`v2-ivybridge`).
     isa_label = base_isa if tuning_id in ("generic", "x86-64-v2", "x86-64-v3", "x86-64-v4") else f"{base_isa}-{tuning_id}"
     lto_suffix = "" if lto == "none" else f"-{lto}"
+    patches_list = list(variant.get("patches", []))
+    if lto != "none":
+        # Upstream PKGBUILDs add misc/dkms-clang.patch when _is_lto_kernel
+        patches_list.append("misc/dkms-clang.patch")
     localversion = f"-{variant_id}-{isa_label}{lto_suffix}{builder_suffix}"
 
     # Best-effort upstream SHAs for the release manifest. Never fatal:
@@ -167,7 +171,7 @@ def main():
     out = {
         "pkgbuild_dir": variant["pkgbuild_dir"],
         "scheduler": variant["scheduler"],
-        "patches": " ".join(variant.get("patches", [])),
+        "patches": " ".join(patches_list),
         "cachy_config": "yes" if variant.get("cachy_config", True) else "no",
         "preempt": variant.get("preempt", "full"),
         "hz": str(variant.get("hz", 1000)),
