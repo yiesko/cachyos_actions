@@ -104,7 +104,9 @@ cpu_max_isa() {
 }
 
 KVER_ISA=1
-if [[ "$KVER" =~ -v([1-4])$ ]]; then
+# Segment match (-vN followed by - or end), not end-anchored: suffixed
+# KVERs (v2-ivybridge, v2-thin, ...-yieskow) must still be caught.
+if [[ "$KVER" =~ -v([1-4])(-|$) ]]; then
   KVER_ISA="${BASH_REMATCH[1]}"
 fi
 CPU_ISA="$(cpu_max_isa)"
@@ -132,7 +134,7 @@ count_sigs() {
   elif [ "$1" != "${1%.gz}" ]; then
     gzip -dc -- "$1" 2>/dev/null | grep -ac "Module signature appended" || true
   else
-    grep -ac "Module signature appended" -- "$1" 2>/dev/null || echo 0
+    grep -ac "Module signature appended" -- "$1" 2>/dev/null || true
   fi
 }
 export -f count_sigs
@@ -179,7 +181,7 @@ if (( ENROLL )); then
 fi
 
 # --- MOK keypair (generate once, reuse forever) ---
-if [ ! -f "$MOKPRIV" ] || [ ! -f "$MOKDER" ]; then
+if [ ! -f "$MOKPRIV" ] && [ ! -f "$MOKDER" ]; then
   echo "--- generating new MOK in $MOKDIR ( protect MOK.priv! ) ---"
   mkdir -p "$MOKDIR"
   chmod 700 "$MOKDIR"
@@ -187,6 +189,11 @@ if [ ! -f "$MOKPRIV" ] || [ ! -f "$MOKDER" ]; then
     -keyout "$MOKPRIV" -out "$MOKPEM" \
     -nodes -days 3650 -subj "/CN=$(hostname) kernel signing/"
   openssl x509 -in "$MOKPEM" -outform DER -out "$MOKDER"
+elif [ ! -f "$MOKPRIV" ] || [ ! -f "$MOKDER" ]; then
+  echo "error: incomplete MOK keypair in $MOKDIR (exactly one of MOK.priv/MOK.der is missing)." >&2
+  echo "Refusing to silently generate a replacement key - restore the missing half from backup," >&2
+  echo "or remove the remaining file yourself if a fresh key is really intended." >&2
+  exit 1
 else
   echo "--- reusing existing MOK in $MOKDIR ---"
   [ -f "$MOKPEM" ] || openssl x509 -in "$MOKDER" -inform DER -out "$MOKPEM"
@@ -233,11 +240,14 @@ echo "--- sign-file: $SIGN_FILE ---"
 # NOTE: guarded by the same key marker as the modules below — without it,
 # every re-run would APPEND another signature to an already-signed vmlinuz.
 SIGNED_ALREADY=0
-if [ -f "$MARKER" ] && (( ! FORCE )); then
+if [ -f "$MARKER" ] && (( ! FORCE )) && sbverify --cert "$MOKPEM" "$VMLINUZ" >/dev/null 2>&1; then
   echo "--- marker $MARKER exists: already signed with this key, verifying only (use --force to redo) ---"
-  sbverify --cert "$MOKPEM" "$VMLINUZ" && echo "VMLINUZ-OK"
+  echo "VMLINUZ-OK"
   SIGNED_ALREADY=1
 else
+  if [ -f "$MARKER" ] && (( ! FORCE )); then
+    echo "--- marker exists but vmlinuz does not verify with this key (reinstalled kernel?) - re-signing ---"
+  fi
   if [ ! -f "$VMLINUZ.unsigned" ]; then
     cp -v "$VMLINUZ" "$VMLINUZ.unsigned"
   fi
@@ -263,9 +273,9 @@ else
   done
   do_one() {
     local f="$1" plain="$1" decomp=0
-    if [ "$(count_sigs "$f")" -ge 2 ]; then
-      return 0
-    fi
+    # No skip-on-count here: this loop only runs when this key's marker is
+    # absent (or --force), so always append this key's signature. Skipping
+    # at >=2 would silently miss key rotation (build + old key already = 2).
     case "$f" in
       *.zst) zstd -d --rm -q -- "$f" || return 1; plain="${f%.zst}"; decomp=1 ;;
       *.xz)  xz -d -q -- "$f" || return 1; plain="${f%.xz}"; decomp=1 ;;
