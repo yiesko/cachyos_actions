@@ -19,8 +19,11 @@
 #                  line in their prepare() is a silent no-op there).
 #                  Only the bore folder's case includes 'cachyos' in the
 #                  BORE group; every other folder's cachyos default gets
-#                  no bore patch. Never assume; copy what each folder
-#                  actually does.
+#                  no bore patch upstream. This pipeline deliberately
+#                  forces BORE on cachyos-default variants (flagship,
+#                  LTS, RC, deckify) to match the COPR packages; server,
+#                  eevdf and bmq keep their named schedulers. Never
+#                  assume; copy what each folder actually does first.
 #   src_tag        auto-resolved per variant from that folder's live
 #                  PKGBUILD (_major/_minor/_tagrel, or _rcver for -rc
 #                  series). Several variants track their OWN series:
@@ -45,12 +48,13 @@ variants:
   # --- flagship -------------------------------------------------------
   - id: cachyos
     pkgbuild_dir: linux-cachyos
-    scheduler: cachyos
-    patches: []
+    scheduler: bore
+    patches: ["sched/0001-bore-cachy.patch"]
     description: >-
       Flagship kernel (series resolved live from its PKGBUILD each run).
-      Pure EEVDF upstream (its PKGBUILD applies no scheduler patches for
-      the 'cachyos' default); Clang ThinLTO/AutoFDO remain makepkg-side only.
+      BORE by default here, like the COPR flagship package (the upstream
+      folder default is 'cachyos'/EEVDF; this pipeline applies the bore
+      patch on purpose). Clang ThinLTO/AutoFDO remain makepkg-side only.
     enabled: true
 
   # --- scheduler-focused ----------------------------------------------
@@ -86,11 +90,12 @@ variants:
   # --- series forks (each tracks its own base!) --------------------------
   - id: cachyos-lts
     pkgbuild_dir: linux-cachyos-lts
-    scheduler: cachyos
-    patches: []
+    scheduler: bore
+    patches: ["sched/0001-bore-cachy.patch"]
     description: >-
-      Long-term-support series, currently 6.18.x - pure EEVDF like the
-      flagship (no scheduler patches applied for 'cachyos' here either).
+      Long-term-support series (resolved live from its PKGBUILD).
+      BORE by default here, like the COPR LTS package; the 6.18 bore
+      patch applies cleanly on the LTS tarball.
     min_isa: v2
     enabled: true
 
@@ -119,24 +124,25 @@ variants:
   # --- hardware-targeted --------------------------------------------------
   - id: cachyos-deckify
     pkgbuild_dir: linux-cachyos-deckify
-    scheduler: cachyos
+    scheduler: bore
     patches:
+      - "sched/0001-bore-cachy.patch"
       - "misc/0001-acpi-call.patch"
       - "misc/0001-handheld.patch"
     description: >-
       Handheld gaming build (Steam Deck support, MSI Claw HID). Ships
-      two unconditional misc patches; its default 'cachyos' scheduler
-      gets no scheduler patch (EEVDF, like the flagship).
+      two unconditional misc patches plus the bore patch (forced here;
+      the upstream deckify default is EEVDF for battery life).
     enabled: true
 
   # --- release candidates ---------------------------------------------------
   - id: cachyos-rc
     pkgbuild_dir: linux-cachyos-rc
-    scheduler: cachyos
-    patches: []
+    scheduler: bore
+    patches: ["sched/0001-bore-cachy.patch"]
     description: >-
       Release-candidate tracking build (tag shape cachyos-X.Y-rcN-R,
-      resolved from its PKGBUILD's _rcver). Pure EEVDF like the
-      flagship. Expect churn: an RC series disappears when the stable
-      X.Y.Z.0 lands and the folder rebases onto the next cycle.
+      resolved from its PKGBUILD's _rcver). BORE by default here.
+      Expect churn: an RC series disappears when the stable X.Y.Z.0
+      lands and the folder rebases onto the next cycle.
     enabled: true
