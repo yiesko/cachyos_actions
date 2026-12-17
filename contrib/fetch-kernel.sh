@@ -122,12 +122,16 @@ case "$FORMAT" in rpm|deb|arch) : ;; *) echo "error: --format must be rpm|deb|ar
 
 echo "--- resolving release ($([ -n "$RELEASE_TAG" ] && echo "$RELEASE_TAG" || echo "latest stable") in $REPO) ---"
 ASSETS="$(python3 - "$REPO" "$RELEASE_TAG" "$VARIANT" "$ISA" "$FORMAT" <<'PYEOF'
-import json, re, sys, urllib.error, urllib.request
+import json, os, re, sys, urllib.error, urllib.request
 repo, tag, variant, isa, fmt = sys.argv[1:6]
 url = (f"https://api.github.com/repos/{repo}/releases/tags/{tag}"
        if tag else f"https://api.github.com/repos/{repo}/releases/latest")
-req = urllib.request.Request(url, headers={"User-Agent": "cachyos-fetch-script",
-                                            "Accept": "application/vnd.github+json"})
+headers = {"User-Agent": "cachyos-fetch-script",
+                                            "Accept": "application/vnd.github+json"}
+_token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+if _token:
+    headers["Authorization"] = f"Bearer {_token}"
+req = urllib.request.Request(url, headers=headers)
 try:
     rel = json.load(urllib.request.urlopen(req, timeout=30))
 except urllib.error.HTTPError as e:
@@ -192,6 +196,15 @@ done <<<"$ASSETS"
 
 if (( VERIFY )); then
   echo "--- verifying ---"
+  # --ignore-missing also skips files absent from SUMS; assert every
+  # downloaded package is listed before trusting the verification.
+  for f in "$TARGET_DIR"/*.rpm "$TARGET_DIR"/*.deb "$TARGET_DIR"/*.pkg.tar.zst; do
+    [ -e "$f" ] || continue
+    grep -q "  ./$(basename "$f")\$" "$TARGET_DIR/SHA256SUMS" || {
+      echo "error: $(basename "$f") is not listed in SHA256SUMS - refusing to trust it." >&2
+      exit 1
+    }
+  done
   ( cd "$TARGET_DIR" && sha256sum -c SHA256SUMS --ignore-missing )
   ( cd "$TARGET_DIR" && md5sum -c MD5SUMS --ignore-missing )
 fi
