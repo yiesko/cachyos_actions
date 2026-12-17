@@ -135,6 +135,16 @@ cfg -d TRANSPARENT_HUGEPAGE_MADVISE -e TRANSPARENT_HUGEPAGE_ALWAYS
 # EPERM from a user namespace). Use the Fedora stock ordering.
 cfg --set-str LSM "lockdown,yama,integrity,selinux,bpf,landlock,ipe"
 
+# IMA secure-boot appraisal (mirrors the COPR spec prep) and no default
+# hostname: appraisal support without enforcing it by itself, and the
+# system hostname always comes from /etc/hostname, not the kernel.
+cfg -e CONFIG_IMA_SECURE_AND_OR_TRUSTED_BOOT \
+  -e CONFIG_IMA \
+  -e CONFIG_IMA_APPRAISE_BOOTPARAM \
+  -e CONFIG_IMA_APPRAISE \
+  -e CONFIG_IMA_ARCH_POLICY
+cfg -u DEFAULT_HOSTNAME
+
 # Link-time optimization - mirrors the `case "$_use_llvm_lto" in` block
 # in the PKGBUILD's prepare() (verified Aug 2026). Requires the LLVM
 # toolchain: the cell wrappers export LLVM=1 to make when USE_LTO is
