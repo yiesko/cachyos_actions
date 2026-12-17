@@ -5,6 +5,7 @@ kernel-src/
 out/
 cell-status/
 cells/
+cachyos-*/
 repo-out/
 result/
 *.tar.gz
