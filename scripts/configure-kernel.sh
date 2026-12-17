@@ -104,7 +104,7 @@ esac
 # not deep inside olddefconfig).
 case "${HZ_TICKS:-1000}" in
   100|250|500|600|750|1000)
-    cfg -d HZ_300 -e "HZ_${HZ_TICKS}" --set-val HZ "${HZ_TICKS}" ;;
+    cfg -d HZ_300 -e "HZ_${HZ_TICKS:-1000}" --set-val HZ "${HZ_TICKS:-1000}" ;;
   300)
     cfg -e HZ_300 --set-val HZ 300 ;;
   *) echo "unknown HZ_TICKS: ${HZ_TICKS:-}" >&2; exit 1 ;;
