@@ -145,13 +145,19 @@ case "${USE_LTO:-none}" in
 esac
 echo "Selected LTO mode: ${USE_LTO:-none}."
 
-# CI builds: trade -O3 for smaller/faster-to-build debug info, same
-# as the PKGBUILD does when it detects $CI/$GITHUB_RUN_ID.
+# CI builds: trade -O3 for -Os, same as the PKGBUILD does when it
+# detects $CI/$GITHUB_RUN_ID. Keep DEBUG_KERNEL and full debug info:
+# DEBUG_INFO_BTF is required by SCHED_CLASS_EXT (sched-ext), and both
+# DEBUG_KERNEL=n and DEBUG_INFO_REDUCED make BTF (hence sched-ext)
+# silently drop out at olddefconfig. The kbuild runners install
+# dwarves (pahole), which DEBUG_INFO_BTF also depends on.
 cfg \
   -d CC_OPTIMIZE_FOR_PERFORMANCE_O3 \
   -e CC_OPTIMIZE_FOR_SIZE \
-  -d DEBUG_KERNEL \
-  -e DEBUG_INFO_REDUCED
+  -e DEBUG_KERNEL \
+  -d DEBUG_INFO_REDUCED \
+  -e DEBUG_INFO_BTF \
+  -e SCHED_CLASS_EXT
 
 echo "Resolving dependent config options (olddefconfig) ..."
 make olddefconfig >/dev/null
