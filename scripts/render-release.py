@@ -27,6 +27,7 @@ from datetime import datetime, timezone
 GPG_KEYS = [
     ("E18447AC260021D31F3FF6C4C8A2A4774B8B63C4", "Eric Naim <dnaim@cachyos.org>"),
     ("E8B9AA39F054E30E8290D492C3C4820857F654FE", "Peter Jung <admin@ptr1337.dev>"),
+    ("FA8F4EED8E0A3C02E087A18E886DC30D41BCA90F", "Peter Jung <ptr1337@cachyos.org>"),
 ]
 TARBALL_BASE = "https://github.com/CachyOS/linux/releases/download"
 
