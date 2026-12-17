@@ -39,7 +39,7 @@ on:
       lto_variants:
         description: "Variants gaining extra ThinLTO+Full kbuild cells (Arch excluded: makepkg pins LTO)"
         type: string
-        default: "cachyos,cachyos-bore,cachyos-eevdf,cachyos-rt-bore,cachyos-deckify,cachyos-rc"
+        default: "cachyos,cachyos-bore,cachyos-eevdf,cachyos-rt-bore,cachyos-deckify,cachyos-rc,cachyos-bmq,cachyos-hardened,cachyos-server,cachyos-lts"
       builder_suffix:
         description: "Builder tag in uname -r (blank = none; bare yieskow auto-becomes -yieskow)"
         type: string
