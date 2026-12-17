@@ -269,6 +269,9 @@ jobs:
           # .github/workflows/, the API demands the `workflows` permission
           # and GITHUB_TOKEN can never have it (HTTP 403). The build commit
           # is pinned in provenance.json + the notes body instead.
+          # --prerelease at create time: a custom build must never become
+          # the repo "latest" release - the auto-updater resolves
+          # /releases/latest and expects a weekly-* stable tag there.
           tag="custom-${{ inputs.variant }}-${{ needs.resolve.outputs.isa_label }}-${{ inputs.lto }}-${{ github.run_number }}"
           shopt -s nullglob
           files=(pkgs/*)
@@ -282,6 +285,7 @@ jobs:
             if gh release create "$tag" \
                 --title "Custom ${{ inputs.variant }} ${{ needs.resolve.outputs.isa_label }} ${{ inputs.lto }} ($tag)" \
                 --notes-file release-notes.md \
+                --prerelease \
                 "${files[@]}"; then
               break
             fi
