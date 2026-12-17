@@ -226,6 +226,15 @@ jobs:
             echo "::error::no packages staged - refusing to create an empty release"
             exit 1
           fi
+          # GitHub rejects release assets at 2 GiB (HTTP 422 mid-upload):
+          # fail here with the real reason instead.
+          for f in "${staged[@]}"; do
+            sz=$(stat -c %s "$f")
+            if (( sz >= 2147483648 )); then
+              echo "::error::$f is $sz bytes - release assets must be under 2 GiB. Strip kernel modules at install time (INSTALL_MOD_STRIP=1) instead of shipping full debug info." >&2
+              exit 1
+            fi
+          done
 
       - name: Checksums
         working-directory: pkgs
@@ -287,9 +296,13 @@ jobs:
                 --notes-file release-notes.md \
                 --prerelease \
                 "${files[@]}"; then
+              rc=0
               break
+            else
+              # $? after the if-block itself is 0, which used to mask
+              # upload failures as job success.
+              rc=$?
             fi
-            rc=$?
             if (( attempt == 3 )); then
               echo "::error::gh release create failed after 3 attempts (attempt $attempt/3)" >&2
               exit $rc
@@ -299,3 +312,5 @@ jobs:
             git push --delete origin "$tag" 2>/dev/null || true
             sleep $((attempt*10))
           done
+          # The release must actually exist before this job reports success.
+          gh release view "$tag" >/dev/null || { echo "::error::release $tag missing after the create loop" >&2; exit 1; }
