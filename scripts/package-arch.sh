@@ -57,9 +57,12 @@ echo "Building ${VARIANT} at x86-64-v${ISA_NUM} (_cpusched=${_cpusched}) ..."
 # backoff — second attempt reuses already-fetched sources.
 for _attempt in 1 2 3; do
   if makepkg -s --noconfirm --skippgpcheck; then
+    rc=0
     break
+  else
+    # $? after the if-block itself is 0, which used to mask failures.
+    rc=$?
   fi
-  rc=$?
   if (( _attempt == 3 )); then
     # Drift: deckify handheld 7.2 now targets 7.2.6-1 but PKGBUILD is still
     # at 7.2.3-2 — treat as skipped (explicit notice in release) not hard

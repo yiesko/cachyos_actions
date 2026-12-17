@@ -79,15 +79,19 @@ echo "series: ${MAJOR_MINOR} (from ${SRCDIR})"
 # is propagated as a skipped cell, not a hard failure (see run-* wrappers
 # and validate-patches.yml). The collector still writes provenance with
 # skipped_reason.
+set +e
 # shellcheck disable=SC2086
-if ! bash "${SCRIPTS_DIR}/apply-patches.sh" "$SRCDIR" "$MAJOR_MINOR" ${EXTRA_PATCHES:-}; then
-  rc=$?
-  if (( rc == 2 )); then
-    echo "::warning::Skipping $SRCDIR: patch drift (series $MAJOR_MINOR vs $SRCDIR) — see provenance skipped_reason." >&2
-    # Leave a marker for the cell wrapper to turn into a skipped fragment
-    printf 'skipped_reason=drift: patch %s vs src %s (series %s)\n' "${EXTRA_PATCHES:-}" "$SRCDIR" "$MAJOR_MINOR" > "${WORKDIR}/skipped-reason.env" 2>/dev/null || true
-    exit 2
-  fi
+bash "${SCRIPTS_DIR}/apply-patches.sh" "$SRCDIR" "$MAJOR_MINOR" ${EXTRA_PATCHES:-}
+rc=$?
+set -e
+# NOTE: capture rc from the plain command: inside `if ! cmd; then`, $?
+# is the status of `!` (always 0 on failure) and drift was never seen.
+if (( rc == 2 )); then
+  echo "::warning::Skipping $SRCDIR: patch drift (series $MAJOR_MINOR vs $SRCDIR) — see provenance skipped_reason." >&2
+  # Leave a marker for the cell wrapper to turn into a skipped fragment
+  printf 'skipped_reason=drift: patch %s vs src %s (series %s)\n' "${EXTRA_PATCHES:-}" "$SRCDIR" "$MAJOR_MINOR" > "${WORKDIR}/skipped-reason.env" 2>/dev/null || true
+  exit 2
+elif (( rc != 0 )); then
   exit $rc
 fi
 # Rust toolchain must be in PATH before configure-kernel.sh runs
