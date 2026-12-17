@@ -23,8 +23,9 @@
 #     `kconfig: generic` + tuned `-march=`.
 #
 # HOW TO ADD A NEW CPU (e.g. a future `znver6`):
-#   1. Confirm `gcc -march=<march> -c` works on ubuntu-24.04 (else the
-#      custom job fails fast in `set-march.sh` with the toolchain floor).
+#   1. Confirm `gcc -march=<march> -c` works on ubuntu-latest (26.04,
+#      GCC 15 as of Dec 2026; else the custom job fails fast in
+#      `set-march.sh` with the toolchain floor).
 #   2. Pick `base_isa`: lowest psABI level the CPU runs
 #      (v2 for pre-AVX2, v3 for AVX2, v4 for AVX-512 with VL/BW/CD/DQ).
 #   3. Append an entry below (`id` lowercase, no spaces, dpkg-safe) - no
@@ -115,6 +116,13 @@ tunings:
     vendor: intel
     notes: "Apollo Lake / Denverton low-power."
 
+  - id: tremont
+    march: tremont
+    base_isa: v2
+    kconfig: generic
+    vendor: intel
+    notes: "Jasper Lake / Lakefield E-core (no AVX2)."
+
   # --- Intel, AVX2 (v3 floor) ------------------------------------------
   - id: haswell
     march: haswell
@@ -179,6 +187,20 @@ tunings:
     vendor: intel
     notes: "12th gen hybrid (P+E). No AVX-512 (fused off) -> v3."
 
+  - id: gracemont
+    march: gracemont
+    base_isa: v3
+    kconfig: generic
+    vendor: intel
+    notes: "12th-14th gen E-cores (AVX2, no AVX-512)."
+
+  - id: sierraforest
+    march: sierraforest
+    base_isa: v3
+    kconfig: generic
+    vendor: intel
+    notes: "Xeon 6 E-core server (AVX2, no AVX-512)."
+
   - id: rocketlake
     march: rocketlake
     base_isa: v3
@@ -208,6 +230,16 @@ tunings:
     vendor: intel
     notes: "Xeon Scalable 4th gen."
 
+  - id: graniterapids
+    march: graniterapids
+    base_isa: v4
+    kconfig: generic
+    vendor: intel
+    notes: "Xeon 6 P-core server (Granite Rapids)."
+
+  # knights-landing (Xeon Phi) is intentionally absent: GCC 15+ removed
+  # the -march value, so set-march.sh would fail on every runner.
+
   # --- AMD, pre-AVX2 (v2 floor) ----------------------------------------
   - id: bulldozer
     march: bdver1
@@ -236,6 +268,13 @@ tunings:
     kconfig: generic
     vendor: amd
     notes: "Carrizo / Bristol Ridge (bdver4)."
+
+  - id: jaguar
+    march: btver2
+    base_isa: v2
+    kconfig: generic
+    vendor: amd
+    notes: "Kabini / Beema / Mullins (btver2, AVX without AVX2)."
 
   # --- AMD Zen (v3 floor, except Zen4+ -> v4) ---------------------------
   - id: zen
@@ -272,3 +311,7 @@ tunings:
     kconfig: generic
     vendor: amd
     notes: "Ryzen 9000 (Zen 5). Needs GCC>=14 / recent Clang; fails fast on older toolchains."
+
+  # znver6 (Zen 6) is intentionally absent: it requires GCC 16+ and the
+  # ubuntu-latest runners ship GCC 15 (Dec 2026). Add it back once the
+  # image updates - set-march.sh fails fast on older toolchains.
