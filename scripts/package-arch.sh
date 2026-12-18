@@ -12,7 +12,7 @@
 # Required env: VARIANT, PKGBUILD_DIR, SCHEDULER, ISA_NUM
 set -euo pipefail
 
-: "${VARIANT:?}"; : "${PKGBUILD_DIR:?}"; : "${SCHEDULER:?}"; : "${ISA_NUM:?}"
+: "${VARIANT:?}"; : "${PKGBUILD_DIR:?}"; : "${ISA_NUM:?}"
 : "${GITHUB_WORKSPACE:?}"
 
 git config --global --add safe.directory '*'
@@ -25,7 +25,13 @@ fi
 
 # See the "BUILD OPTIONS" comment block at the top of any
 # linux-cachyos*/PKGBUILD for the full list of these variables.
-export _cpusched="$SCHEDULER"
+# NOTE: do NOT override `_cpusched` here either. The static b2sums array
+# is sized for the folder's DEFAULT option set; forcing another
+# scheduler adds/removes source=() entries and makepkg dies with
+# "Integrity checks (b2) differ in size from the source array"
+# (observed Dec 2026 on the flagship, whose default is cachyos/EEVDF).
+# The kbuild path still forces variants.yml's scheduler - only the
+# Arch path stays authentic (same reasoning as _use_llvm_lto below).
 export _processor_opt="generic_v${ISA_NUM}"
 export _use_lto_suffix=no   # keep package names predictable across ISA levels
 export _use_gcc_suffix=no
@@ -50,7 +56,7 @@ export _preempt="${PREEMPT_MODE:-full}"
 export CI=true              # PKGBUILD already special-cases CI builds
 
 cd "upstream/${PKGBUILD_DIR}"
-echo "Building ${VARIANT} at x86-64-v${ISA_NUM} (_cpusched=${_cpusched}) ..."
+echo "Building ${VARIANT} at x86-64-v${ISA_NUM} (PKGBUILD default scheduler) ..."
 # makepkg's own source=() download uses curl without retry; a single
 # CDN hiccup under 70 parallel cells killed hardened v1 in weekly-25
 # (curl 35 Recv failure). Retry the whole makepkg a few times with
