@@ -19,6 +19,33 @@ export CELL_START_EPOCH
 pacman-key --init >/dev/null 2>&1 || true
 pacman -Syu --needed --noconfirm base-devel git ccache sudo
 
+# Upstream PKGBUILDs build against CachyOS's binary repo: LTO-default
+# variants (flagship, rc) require the patched pahole >= 1:1.32-2 (BTF for
+# merged LTO CUs with Rust modules), which Arch's extra does not ship yet
+# (1:1.32-1). Pull just that package from [cachyos] instead of enabling
+# the whole repo on top of official Arch. Best effort: non-LTO variants
+# do not need it, so a failure here must not kill the cell.
+CACHYOS_REPO="https://mirror.cachyos.org/repo/x86_64/cachyos"
+_cachy_tmp="$(mktemp -d)"
+if curl -fsSL --retry 3 --retry-delay 5 "${CACHYOS_REPO}/cachyos.db" -o "${_cachy_tmp}/cachyos.db" \
+   && tar -xf "${_cachy_tmp}/cachyos.db" -C "${_cachy_tmp}"; then
+  _keyring_fn="$(sed -n '/%FILENAME%/{n;p;q}' "${_cachy_tmp}"/cachyos-keyring-*/desc 2>/dev/null)"
+  _pahole_fn="$(sed -n '/%FILENAME%/{n;p;q}' "${_cachy_tmp}"/pahole-*/desc 2>/dev/null)"
+  if [[ -n "$_keyring_fn" && -n "$_pahole_fn" ]] \
+     && curl -fsSL --retry 3 --retry-delay 5 "${CACHYOS_REPO}/${_keyring_fn}" -o "${_cachy_tmp}/keyring.pkg.tar.zst" \
+     && tar -xf "${_cachy_tmp}/keyring.pkg.tar.zst" -C / \
+     && curl -fsSL --retry 3 --retry-delay 5 "${CACHYOS_REPO}/${_pahole_fn}" -o "${_cachy_tmp}/pahole.pkg.tar.zst"; then
+    pacman-key --populate cachyos >/dev/null 2>&1 || true
+    pacman -U --noconfirm "${_cachy_tmp}/pahole.pkg.tar.zst" \
+      || echo "warning: pahole install failed - LTO Arch cells may fail on pahole." >&2
+  else
+    echo "warning: could not fetch the CachyOS keyring/pahole package - LTO Arch cells may fail on pahole." >&2
+  fi
+else
+  echo "warning: could not fetch/read the CachyOS repo database - LTO Arch cells may fail on pahole." >&2
+fi
+rm -rf "$_cachy_tmp"
+
 export PATH="/usr/lib/ccache:${PATH}"
 export CCACHE_DIR="${CCACHE_DIR:-/ccache}"
 export CCACHE_MAXSIZE="${CCACHE_MAXSIZE:-2G}"
