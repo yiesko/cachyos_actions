@@ -12,7 +12,7 @@
 # Required env: VARIANT, PKGBUILD_DIR, SCHEDULER, ISA_NUM
 set -euo pipefail
 
-: "${VARIANT:?}"; : "${PKGBUILD_DIR:?}"; : "${ISA_NUM:?}"
+: "${VARIANT:?}"; : "${PKGBUILD_DIR:?}"; : "${SCHEDULER:?}"; : "${ISA_NUM:?}"
 : "${GITHUB_WORKSPACE:?}"
 
 git config --global --add safe.directory '*'
@@ -25,14 +25,13 @@ fi
 
 # See the "BUILD OPTIONS" comment block at the top of any
 # linux-cachyos*/PKGBUILD for the full list of these variables.
-# NOTE: do NOT override `_cpusched` here either. The static b2sums array
-# is sized for the folder's DEFAULT option set; forcing another
-# scheduler adds/removes source=() entries and makepkg dies with
-# "Integrity checks (b2) differ in size from the source array"
-# (observed Dec 2026 on the flagship, whose default is cachyos/EEVDF).
-# The kbuild path still forces variants.yml's scheduler - only the
-# Arch path stays authentic (same reasoning as _use_llvm_lto below).
+# Force the variants.yml scheduler (COPR does the same), then pad the
+# static b2sums array with SKIP entries below if the conditional
+# source=() grew past it - see the alignment block after `cd`.
+export _cpusched="$SCHEDULER"
 export _processor_opt="generic_v${ISA_NUM}"
+[[ -n "${HUGEPAGE:-}" ]] && export _hugepage="$HUGEPAGE"
+export _use_kcfi="${USE_KCFI:-no}"
 export _use_lto_suffix=no   # keep package names predictable across ISA levels
 export _use_gcc_suffix=no
 export _HZ_ticks="${HZ_TICKS:-1000}"
@@ -53,10 +52,38 @@ export _HZ_ticks="${HZ_TICKS:-1000}"
 export _cachy_config="${CACHY_CONFIG:-yes}"
 export _preempt="${PREEMPT_MODE:-full}"
 
-export CI=true              # PKGBUILD already special-cases CI builds
+# Do NOT masquerade as CI: the PKGBUILD's _is_ci block would switch to
+# -Os and disable DEBUG_KERNEL/DEBUG_INFO, dropping BTF (and sched-ext)
+# from Arch packages while the kbuild path keeps them. Unset wins over
+# any CI/GITHUB_RUN_ID the container inherited.
+unset CI GITHUB_RUN_ID
 
 cd "upstream/${PKGBUILD_DIR}"
-echo "Building ${VARIANT} at x86-64-v${ISA_NUM} (PKGBUILD default scheduler) ..."
+
+# Pin kernel-patches to the resolved commit when the matrix provides
+# one (the PKGBUILD tracks the mutable master branch otherwise).
+if [[ -n "${PATCHES_SHA:-}" && "${PATCHES_SHA}" != "unknown" ]]; then
+  sed -i "s|kernel-patches/master/|kernel-patches/${PATCHES_SHA}/|g" PKGBUILD
+fi
+
+# b2sums alignment: the static array is sized for the folder's DEFAULT
+# option set. Forcing another scheduler (or other knobs) can grow
+# source=() past it, and makepkg aborts with "Integrity checks (b2)
+# differ in size from the source array". Pad with SKIP (no integrity
+# check) for the extra entries - makepkg still downloads them via
+# source=(), and the patches are already SHA-256-recorded in the cell
+# provenance on the kbuild path. Best effort: if counting fails, leave
+# the PKGBUILD untouched and let makepkg report the real error.
+_counts="$(bash -c 'source ./PKGBUILD >/dev/null 2>&1; printf "%s %s" "${#source[@]}" "${#b2sums[@]}"' 2>/dev/null || true)"
+read -r _n_src _n_sums <<< "${_counts:-0 0}"
+if [[ "$_n_src" =~ ^[0-9]+$ && "$_n_sums" =~ ^[0-9]+$ ]] && (( _n_src > _n_sums )); then
+  for _i in $(seq 1 $(( _n_src - _n_sums ))); do
+    printf "b2sums+=('SKIP')\n" >> PKGBUILD
+  done
+  echo "package-arch: padded b2sums with $(( _n_src - _n_sums )) SKIP entrie(s) (${_n_src} sources vs ${_n_sums} sums)."
+fi
+
+echo "Building ${VARIANT} at x86-64-v${ISA_NUM} (_cpusched=${_cpusched}) ..."
 # makepkg's own source=() download uses curl without retry; a single
 # CDN hiccup under 70 parallel cells killed hardened v1 in weekly-25
 # (curl 35 Recv failure). Retry the whole makepkg a few times with

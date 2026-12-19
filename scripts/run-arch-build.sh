@@ -77,6 +77,8 @@ runuser -u builder -- env \
   CACHY_CONFIG="${CACHY_CONFIG:-yes}" \
   PREEMPT_MODE="${PREEMPT_MODE:-full}" \
   HZ_TICKS="${HZ_TICKS:-1000}" \
+  HUGEPAGE="${HUGEPAGE:-}" \
+  USE_KCFI="${USE_KCFI:-no}" \
   SRC_TAG="${SRC_TAG:-}" \
   EXTRA_PATCHES="${EXTRA_PATCHES:-}" \
   PKGBUILD_SHA="${PKGBUILD_SHA:-unknown}" \
