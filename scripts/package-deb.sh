@@ -77,7 +77,21 @@ if (( ${#deb_candidates[@]} == 0 )); then
   echo "error: bindeb-pkg produced no .deb files (checked ../*.deb and ./*.deb from ${SRCDIR})." >&2
   exit 1
 fi
-mv -v "${deb_candidates[@]}" "${GITHUB_WORKSPACE}/out/"
+# bindeb-pkg also builds a *-dbg package with the full unstripped vmlinux
+# DWARF (~1.5 GB with DEBUG_INFO; the Arch path ships none). Debug info
+# stays in the build tree for BTF, but the package itself is not
+# published - it would dominate every release asset and artifact quota.
+for pkg in "${deb_candidates[@]}"; do
+  case "$(basename "$pkg")" in
+    *-dbg_*.deb)
+      echo "Skipping debug package: $pkg"
+      rm -f -- "$pkg"
+      ;;
+    *)
+      mv -v -- "$pkg" "${GITHUB_WORKSPACE}/out/"
+      ;;
+  esac
+done
 
 shopt -s nullglob
 staged=("${GITHUB_WORKSPACE}"/out/*.deb)
