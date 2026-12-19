@@ -33,6 +33,10 @@ on:
         type: choice
         options: [none, thin, thin-dist, full]
         default: thin
+      use_kcfi:
+        description: "Enable kernel CFI (needs a Clang LTO mode; mirrors upstream _use_kcfi, default off)"
+        type: boolean
+        default: false
       pkg_format:
         description: "Package family (one compile serves both; pick one to skip a pass)"
         type: choice
@@ -70,6 +74,8 @@ jobs:
       cachy_config: ${{ steps.cfg.outputs.cachy_config }}
       preempt: ${{ steps.cfg.outputs.preempt }}
       hz: ${{ steps.cfg.outputs.hz }}
+      hugepage: ${{ steps.cfg.outputs.hugepage }}
+      use_kcfi: ${{ steps.cfg.outputs.use_kcfi }}
       isa_num: ${{ steps.cfg.outputs.isa_num }}
       march: ${{ steps.cfg.outputs.march }}
       kconfig_mode: ${{ steps.cfg.outputs.kconfig_mode }}
@@ -103,6 +109,7 @@ jobs:
           BASE_ISA: ${{ inputs.base_isa }}
           CPU_TUNING: ${{ inputs.cpu_tuning }}
           USE_LTO: ${{ inputs.lto }}
+          USE_KCFI: ${{ inputs.use_kcfi }}
           PKG_FORMAT: ${{ inputs.pkg_format }}
           SRC_TAG: ${{ inputs.src_tag }}
           BUILDER_SUFFIX: ${{ inputs.builder_suffix }}
@@ -131,6 +138,8 @@ jobs:
       CACHY_CONFIG: ${{ needs.resolve.outputs.cachy_config }}
       PREEMPT_MODE: ${{ needs.resolve.outputs.preempt }}
       HZ_TICKS: ${{ needs.resolve.outputs.hz }}
+      HUGEPAGE: ${{ needs.resolve.outputs.hugepage }}
+      USE_KCFI: ${{ needs.resolve.outputs.use_kcfi }}
       EXTRA_PATCHES: ${{ needs.resolve.outputs.patches }}
       PKGBUILD_SHA: ${{ needs.resolve.outputs.pkgbuild_sha }}
       LINUX_COMMIT: ${{ needs.resolve.outputs.linux_commit }}

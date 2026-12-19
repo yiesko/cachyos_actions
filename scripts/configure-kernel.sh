@@ -18,6 +18,10 @@
 #        PREEMPT_MODE=full|lazy (default full; rt schedulers ignore it)
 #        HZ_TICKS=100|250|300|500|600|750|1000 (default 1000; per-variant
 #                 `_HZ_ticks` — the server folder ships 300)
+#        HUGEPAGE=always|madvise (default always; per-variant `_hugepage`,
+#                 the server folder ships madvise upstream)
+#        USE_KCFI=yes|no (default no, mirroring upstream `_use_kcfi:=no`;
+#                 yes requires a Clang LTO mode)
 #        KCONFIG_MODE=generic|native|zen4 (default generic).
 #                 generic: GENERIC_CPU + X86_64_VERSION=ISA_NUM (weekly matrix
 #                   + most custom tunings: tuning is `-march=` only, since
@@ -131,8 +135,14 @@ case "$SCHEDULER" in
     ;;
 esac
 
-# Transparent hugepages: "always", matching CachyOS's default.
-cfg -d TRANSPARENT_HUGEPAGE_MADVISE -e TRANSPARENT_HUGEPAGE_ALWAYS
+# Transparent hugepages: mirrors each variant's `_hugepage` default
+# (madvise upstream only for the server folder).
+case "${HUGEPAGE:-always}" in
+  always)  cfg -d TRANSPARENT_HUGEPAGE_MADVISE -e TRANSPARENT_HUGEPAGE_ALWAYS ;;
+  madvise) cfg -d TRANSPARENT_HUGEPAGE_ALWAYS -e TRANSPARENT_HUGEPAGE_MADVISE ;;
+  *) echo "unknown HUGEPAGE: ${HUGEPAGE:-}" >&2; exit 1 ;;
+esac
+echo "Hugepages: ${HUGEPAGE:-always}"
 
 # Active LSM list: upstream CachyOS configs leave SELinux compiled in
 # but out of CONFIG_LSM, which breaks Fedora userland expectations
@@ -150,6 +160,23 @@ cfg -e CONFIG_IMA_SECURE_AND_OR_TRUSTED_BOOT \
   -e CONFIG_IMA_ARCH_POLICY
 cfg -u DEFAULT_HOSTNAME
 
+# Kernel control-flow integrity - mirrors the PKGBUILD's opt-in
+# `_use_kcfi` block (default no everywhere upstream and in the COPR).
+# CONFIG_CFI_CLANG needs a Clang LTO mode, so yes + none is an error
+# here instead of a silent drop at olddefconfig.
+case "${USE_KCFI:-no}" in
+  no)  : ;;
+  yes)
+    if [[ "${USE_LTO:-none}" == "none" ]]; then
+      echo "error: USE_KCFI=yes needs a Clang LTO mode (thin/thin-dist/full)." >&2
+      exit 1
+    fi
+    cfg -e CFI
+    ;;
+  *) echo "unknown USE_KCFI: ${USE_KCFI:-}" >&2; exit 1 ;;
+esac
+echo "KCFI: ${USE_KCFI:-no}"
+
 # Link-time optimization - mirrors the `case "$_use_llvm_lto" in` block
 # in the PKGBUILD's prepare() (verified Aug 2026). Requires the LLVM
 # toolchain: the cell wrappers export LLVM=1 to make when USE_LTO is
@@ -165,6 +192,13 @@ case "${USE_LTO:-none}" in
   *) echo "unknown USE_LTO value: ${USE_LTO:-}" >&2; exit 1 ;;
 esac
 echo "Selected LTO mode: ${USE_LTO:-none}."
+
+# QR-code panic screen - mirrors the PKGBUILD's unconditional toggle
+# (the shipped base config only has the kmsg screen).
+cfg --set-str DRM_PANIC_SCREEN qr_code \
+  -e DRM_PANIC_SCREEN_QR_CODE \
+  --set-str DRM_PANIC_SCREEN_QR_CODE_URL https://panic.archlinux.org/panic_report# \
+  --set-val CONFIG_DRM_PANIC_SCREEN_QR_VERSION 40
 
 # CI builds: trade -O3 for -Os, same as the PKGBUILD does when it
 # detects $CI/$GITHUB_RUN_ID. Keep DEBUG_KERNEL and full debug info:
@@ -213,5 +247,5 @@ echo "Kernel config ready: ${KERNELRELEASE}"
   fi
   echo "KERNELRELEASE=${KERNELRELEASE:-unknown}"
   echo "SCHEDULER=${SCHEDULER} ISA_NUM=${ISA_NUM} KCONFIG_MODE=${KCONFIG_MODE:-generic}"
-  echo "CACHY_CONFIG=${CACHY_CONFIG:-yes} PREEMPT_MODE=${PREEMPT_MODE:-full} HZ_TICKS=${HZ_TICKS:-1000} USE_LTO=${USE_LTO:-none}"
+  echo "CACHY_CONFIG=${CACHY_CONFIG:-yes} PREEMPT_MODE=${PREEMPT_MODE:-full} HZ_TICKS=${HZ_TICKS:-1000} HUGEPAGE=${HUGEPAGE:-always} USE_LTO=${USE_LTO:-none} USE_KCFI=${USE_KCFI:-no}"
 } > .provenance-config.env 2>/dev/null || true

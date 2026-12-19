@@ -151,6 +151,7 @@ jobs:
                   "cachy_config": "yes" if v.get("cachy_config", True) else "no",
                   "preempt": v.get("preempt", "full"),
                   "hz": v.get("hz", 1000),
+                  "hugepage": v.get("hugepage", "always"),
               })
               print(f"{v['id']}: {src_tag} ({len(v.get('patches', []))} extra patches)",
                     file=sys.stderr)
@@ -216,6 +217,7 @@ jobs:
           CACHY_CONFIG: ${{ matrix.cachy_config }}
           PREEMPT_MODE: ${{ matrix.preempt }}
           HZ_TICKS: ${{ matrix.hz }}
+          HUGEPAGE: ${{ matrix.hugepage }}
         run: |
           set -euo pipefail
           SRCDIR="$(find kernel-src -maxdepth 1 -mindepth 1 -type d -name 'cachyos-*' -print -quit)"

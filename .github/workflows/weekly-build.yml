@@ -150,6 +150,7 @@ jobs:
             -e CACHY_CONFIG="${{ matrix.cachy_config }}" \
             -e PREEMPT_MODE="${{ matrix.preempt }}" \
             -e HZ_TICKS="${{ matrix.hz }}" \
+            -e HUGEPAGE="${{ matrix.hugepage }}" \
             -e EXTRA_PATCHES="${{ matrix.patches }}" \
             -e CCACHE_DIR=/ccache \
             -e SRC_TAG="${{ matrix.src_tag }}" \
@@ -217,6 +218,7 @@ jobs:
       CACHY_CONFIG: ${{ matrix.cachy_config }}
       PREEMPT_MODE: ${{ matrix.preempt }}
       HZ_TICKS: ${{ matrix.hz }}
+      HUGEPAGE: ${{ matrix.hugepage }}
       EXTRA_PATCHES: ${{ matrix.patches }}
       VARIANT: ${{ matrix.variant }}
       PKGBUILD_DIR: ${{ matrix.pkgbuild_dir }}

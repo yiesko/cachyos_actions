@@ -34,6 +34,8 @@
 #                  ignored for rt/rt-bore schedulers, like upstream
 #   hz             mirrors `_HZ_ticks` (default 1000 everywhere upstream
 #                  except the server folder, which ships 300)
+#   hugepage       mirrors `_hugepage` (always everywhere upstream
+#                  except the server folder, which ships madvise)
 #   min_isa        optional x86-64 level floor (none set: every variant
 #                  is built for v1..v4; add one to skip lower levels)
 #
@@ -114,6 +116,7 @@ variants:
     cachy_config: false
     preempt: lazy
     hz: 300
+    hugepage: madvise
     description: >-
       Server tuning: EEVDF with LAZY preemption, 300 Hz tick and
       _cachy_config OFF, straight from its PKGBUILD defaults.

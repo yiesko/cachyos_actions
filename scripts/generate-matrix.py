@@ -352,6 +352,7 @@ def main():
                 "cachy_config": "yes" if variant.get("cachy_config", True) else "no",
                 "preempt": variant.get("preempt", "full"),
                 "hz": variant.get("hz", 1000),
+                "hugepage": variant.get("hugepage", "always"),
                 "lto": base_lto,
                 "suffix": "" if base_lto == "none" else f"-{base_lto}",
                 "src_tag": src_tag,

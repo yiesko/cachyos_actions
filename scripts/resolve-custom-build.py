@@ -51,6 +51,7 @@ def main():
     p.add_argument("--src-tag", default=os.environ.get("SRC_TAG", ""))
     p.add_argument("--builder-suffix", default=os.environ.get("BUILDER_SUFFIX", "-yieskow"))
     p.add_argument("--native-ack", default=os.environ.get("NATIVE_ACK", "no"))
+    p.add_argument("--use-kcfi", default=os.environ.get("USE_KCFI", "no"))
     p.add_argument("--skip-version-resolution", action="store_true")
     p.add_argument("--skip-provenance", action="store_true",
                    help="don't query upstream commit SHAs (provenance fields become 'unknown')")
@@ -72,6 +73,17 @@ def main():
         sys.exit(2)
     if pkg_format not in ("all", "deb", "rpm"):
         print(f"error: --pkg-format must be all|deb|rpm (got {pkg_format!r}).", file=sys.stderr)
+        sys.exit(2)
+    use_kcfi_raw = args.use_kcfi.strip().lower()
+    if use_kcfi_raw in ("yes", "true", "1"):
+        use_kcfi = "yes"
+    elif use_kcfi_raw in ("no", "false", "0", ""):
+        use_kcfi = "no"
+    else:
+        print(f"error: --use-kcfi must be yes|no (got {args.use_kcfi!r}).", file=sys.stderr)
+        sys.exit(2)
+    if use_kcfi == "yes" and lto == "none":
+        print("error: --use-kcfi yes needs a Clang LTO mode (CFI requires it).", file=sys.stderr)
         sys.exit(2)
 
     variants_cfg = load("variants.yml")
@@ -175,6 +187,8 @@ def main():
         "cachy_config": "yes" if variant.get("cachy_config", True) else "no",
         "preempt": variant.get("preempt", "full"),
         "hz": str(variant.get("hz", 1000)),
+        "hugepage": str(variant.get("hugepage", "always")),
+        "use_kcfi": use_kcfi,
         "isa_num": str(isa_num),
         "march": march,
         "kconfig_mode": str(tuning.get("kconfig", "generic")),
