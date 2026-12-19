@@ -17,7 +17,10 @@ SRCDIR="${1:?usage: apply-patches.sh <srcdir> <major.minor> [patches...]}"
 MAJOR="${2:?}"
 shift 2
 
-PATCHSRC="https://raw.githubusercontent.com/cachyos/kernel-patches/master/${MAJOR}"
+# Prefer the resolved commit for reproducibility (PATCHES_SHA comes from
+# the matrix/resolve step); fall back to the branch for manual runs and
+# the validate dry-run, which do not resolve it.
+PATCHSRC="https://raw.githubusercontent.com/cachyos/kernel-patches/${PATCHES_SHA:-master}/${MAJOR}"
 
 # Provenance record: one TSV line per patch (path, sha256, url, result).
 # PROVENANCE_RECORD may point elsewhere (cell WORKDIR); default is the
@@ -33,6 +36,9 @@ fi
 
 cd "$SRCDIR"
 
+# Default fuzz (2), the same tolerance makepkg and the COPR spec
+# (%_default_patch_fuzz 2) apply; --fuzz=0 rejected legitimate fuzz-1
+# hunks (RT i915 patch) that both upstream paths accept.
 FLAGS=(-Np1)
 if [[ "${DRY_RUN:-0}" == "1" || "${DRY_RUN:-}" == "true" ]]; then
   FLAGS+=(--dry-run)
@@ -67,11 +73,11 @@ for p in "$@"; do
   else
     echo "FAIL: $fname (patch rejected - upstream drift? check kernel-patches ${MAJOR} series)" >&2
     printf '%s\t%s\t%s\t%s\n' "$p" "$patch_sha" "${PATCHSRC}/${p}" "rejected" >> "$PROVENANCE_RECORD" 2>/dev/null || true
-    # Drift (patch vs src_tag minor mismatch) is auto-skipped with exit 2
-    # so the cell is marked skipped instead of failing the whole pipeline.
-    # The caller (prepare-kernel-source.sh / CI dry-run) treats 2 as
-    # "skipped: drift" and the release renders an explicit notice.
-    failed=2
+    # A rejection is a hard failure (exit 1 below), not a skip: the old
+    # exit-2-as-drift rule hid real patch breakage behind a warning.
+    # The skipped-cell path (exit 2) is reserved for prepare()'s own
+    # series-vs-tag mismatch detection.
+    failed=1
   fi
 done
 rm -rf "$PATCH_TMPDIR"
@@ -81,12 +87,8 @@ if (( download_failed )); then
   echo "One or more patches failed to download." >&2
   exit 1
 fi
-if (( failed == 2 )); then
-  echo "::warning::One or more patches rejected — treating as skipped (drift: series ${MAJOR} vs src ${SRCDIR}). See provenance.json skipped_reason." >&2
-  exit 2
-fi
 if (( failed )); then
-  echo "One or more patches failed to apply." >&2
+  echo "One or more patches failed to apply (series ${MAJOR} vs src ${SRCDIR})." >&2
   exit 1
 fi
 echo "Patch series applied cleanly (${SRCDIR}, series 7.x=${MAJOR}, $# patches)."
