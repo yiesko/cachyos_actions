@@ -60,11 +60,14 @@ unset CI GITHUB_RUN_ID
 
 cd "upstream/${PKGBUILD_DIR}"
 
-# Pin kernel-patches to the resolved commit when the matrix provides
-# one (the PKGBUILD tracks the mutable master branch otherwise).
-if [[ -n "${PATCHES_SHA:-}" && "${PATCHES_SHA}" != "unknown" ]]; then
-  sed -i "s|kernel-patches/master/|kernel-patches/${PATCHES_SHA}/|g" PKGBUILD
-fi
+# NOTE: kernel-patches are deliberately NOT pinned here. The PKGBUILD's
+# static b2sums are computed over the master-branch patch contents at
+# PKGBUILD-bump time; pinning to the matrix-resolved commit breaks
+# integrity whenever upstream updates patches and PKGBUILD sums at
+# different moments (observed Dec 20: pinned Dec-18 patches FAILED
+# against same-day PKGBUILD sums, while master matched exactly).
+# The kbuild path pins via PATCHES_SHA instead, where no b2sums
+# constraint exists.
 
 # b2sums alignment: the static array is sized for the folder's DEFAULT
 # option set. Forcing another scheduler (or other knobs) can grow
