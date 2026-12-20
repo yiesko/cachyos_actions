@@ -5,8 +5,9 @@ produces a genuinely installable `linux-image-*` / `linux-headers-*` pair
 (`dpkg -i` works), but it's a generic kernel.org-style package, not a
 Debian-Kernel-Team-style one: no `initramfs-tools` trigger integration
 beyond what `bindeb-pkg` already wires up, no `linux-image-cachyos`
-metapackage that tracks the latest build, no separate `-dbg` package
-split out.
+metapackage that tracks the latest build. The auto-generated `-dbg`
+symbols package (full `vmlinux` DWARF, about 1.5 GB) is dropped by
+`package-deb.sh` instead of being published.
 
 There is no official CachyOS `.deb` anywhere to use as a reference the way
 Fedora's `copr-linux-cachyos` spec exists for RPM — Debian/Ubuntu support
@@ -30,7 +31,7 @@ isn't enough:
 
 - CachyOS's shipped per-variant `config` sets `CONFIG_RUST=y`, so the
   build needs `rustc`, `cargo`, `bindgen` and the Rust core sources.
-  `scripts/run-deb-build.sh` handles this via `scripts/ensure-rust-bindgen.sh`
+  `scripts/run-kbuild-build.sh` handles this via `scripts/ensure-rust-bindgen.sh`
   (rustup stable + `cargo install --locked bindgen-cli`; apt's packaged
   rustc/bindgen are too old for current kernels).
 - The ISA level is selected with the same knobs CachyOS's PKGBUILD uses:

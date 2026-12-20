@@ -18,15 +18,16 @@ scratch.
 
 Note their COPR docs are explicit about a hardware floor: **x86-64-v3
 minimum for all kernels except `kernel-cachyos-lts` and
-`kernel-cachyos-server`, which only need x86-64-v2** — the same
-`min_isa` idea `config/variants.yml` uses in this repo, just enforced at
-install time via `Requires:` there instead of at build-matrix time here.
+`kernel-cachyos-server`, which only need x86-64-v2**, enforced at
+install time via `Requires:` there. This pipeline instead builds every
+ISA level for every variant (no per-variant floors).
 
 ## Toolchain facts (verified Aug 2026)
 
 - CachyOS's shipped per-variant `config` sets `CONFIG_RUST=y`; inside the
   fedora container this is satisfied with distro packages
-  (`dnf install rust cargo clang rust-bindgen`) — see
+  (`dnf install rust cargo clang bindgen-cli`), with a rustup fallback
+  for the `rust-src` component Fedora does not ship - see
   `scripts/ensure-rust-bindgen.sh`.
 - The ISA level is selected with the same knobs CachyOS's PKGBUILD uses:
   `-e GENERIC_CPU --set-val X86_64_VERSION N`. Those options exist only
