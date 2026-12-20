@@ -298,8 +298,8 @@ changes needed.
 
 ## Requirements and toolchain
 
-- Runners: `ubuntu-latest` (26.04), `ubuntu-24.04` for the kbuild jobs,
-  and the `archlinux:base-devel` container for makepkg cells.
+- Runners: `ubuntu-latest` (26.04) everywhere, plus the
+  `archlinux:base-devel` container (pinned by digest) for makepkg cells.
 - Compilers: GCC >= 11 or Clang >= 12 for the v4 target; ThinLTO cells
   add clang/lld/llvm. The Arch container bootstraps the CachyOS keyring
   and the patched `pahole` from the CachyOS binary repo (best effort; the
