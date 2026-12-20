@@ -215,7 +215,30 @@ cfg \
   -e SCHED_CLASS_EXT
 
 echo "Resolving dependent config options (olddefconfig) ..."
-make olddefconfig >/dev/null
+# LTO_CLANG_* choice entries depend on CC_IS_CLANG, which Kconfig probes
+# at config time: without LLVM=1 here, olddefconfig silently falls
+# back to LTO_NONE even when the toggle above selected Thin/Full
+# (observed in shipped thin/full packages: CONFIG_LTO_NONE=y with
+# clang-built modules). Mirror the PKGBUILD, which configures with
+# its LLVM BUILD_FLAGS.
+if [[ "${USE_LTO:-none}" != "none" ]]; then
+  make LLVM=1 olddefconfig >/dev/null
+else
+  make olddefconfig >/dev/null
+fi
+
+# Fail loudly if the LTO selection did not survive resolution.
+case "${USE_LTO:-none}" in
+  thin)      _want_lto=LTO_CLANG_THIN ;;
+  thin-dist) _want_lto=LTO_CLANG_THIN_DIST ;;
+  full)      _want_lto=LTO_CLANG_FULL ;;
+  none)      _want_lto=LTO_NONE ;;
+esac
+if ! grep -q "^CONFIG_${_want_lto}=y" .config; then
+  echo "error: USE_LTO=${USE_LTO:-none} but CONFIG_${_want_lto} did not survive olddefconfig - is a working Clang/LLVM toolchain in PATH? (LTO_CLANG depends on CC_IS_CLANG at config time)" >&2
+  exit 1
+fi
+echo "LTO retention: ${_want_lto}=y confirmed."
 
 # Fail loudly if olddefconfig dropped Rust symbols the base config
 # asked for: Kconfig probes for rustc/bindgen/rust-src at config time
