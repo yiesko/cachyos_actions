@@ -137,8 +137,10 @@ fi
 
 verify_failed=0
 if (( keys_ok == 0 )); then
-  verify_failed=1
-  unverified_msg+=("Root cause: none of the signing keys could be fetched.")
+  # A missing key only matters if the signature was made by it - the
+  # gpg --verify below is the actual verdict (failing here for an
+  # unfetchable but unused key aborted/skipped valid tarballs).
+  unverified_msg+=("Note: at least one signing key could not be fetched; the signature check below decides.")
 fi
 if ! gpg --verify "${SRCNAME}.tar.gz.asc" "${SRCNAME}.tar.gz" 2>gpg-verify.log; then
   verify_failed=1
