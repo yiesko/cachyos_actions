@@ -92,14 +92,21 @@ jobs:
         id: gen
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Via env, never interpolated into the script text: dispatch
+          # inputs are free-form strings in two cases.
+          INPUT_FORCE_REBUILD: ${{ inputs.force_rebuild }}
+          INPUT_BUILD_LTO: ${{ inputs.build_lto }}
+          INPUT_VARIANTS: ${{ inputs.variants }}
+          INPUT_ISA_LEVELS: ${{ inputs.isa_levels }}
+          INPUT_LTO_VARIANTS: ${{ inputs.lto_variants }}
         run: |
           args=()
-          if [[ "${{ inputs.force_rebuild }}" == "true" ]]; then args+=(--force); fi
-          if [[ "${{ inputs.build_lto }}" == "true" ]]; then args+=(--build-lto); fi
+          if [[ "$INPUT_FORCE_REBUILD" == "true" ]]; then args+=(--force); fi
+          if [[ "$INPUT_BUILD_LTO" == "true" ]]; then args+=(--build-lto); fi
           python3 scripts/generate-matrix.py \
-            --variants "${{ inputs.variants }}" \
-            --isa "${{ inputs.isa_levels }}" \
-            --lto-variants "${{ inputs.lto_variants }}" \
+            --variants "$INPUT_VARIANTS" \
+            --isa "$INPUT_ISA_LEVELS" \
+            --lto-variants "$INPUT_LTO_VARIANTS" \
             "${args[@]}"
 
   # ------------------------------------------------------------------
@@ -380,10 +387,23 @@ jobs:
           MATRIX_JSON: ${{ needs.generate-matrix.outputs.matrix_kbuild }}
           KERNEL_VERSION: ${{ needs.generate-matrix.outputs.kernel_version }}
         run: |
+          # Only variants whose cells all succeeded (or were skipped for
+          # drift) enter the manifest. Recording a variant with failed
+          # cells would make the next freshness gate skip its rebuild
+          # until upstream moves again.
+          failed_variants="$(for f in *-arch.txt *-kbuild*.txt; do
+            [ -f "$f" ] || continue
+            grep -q '^ok' "$f" || grep -q '^skipped:' "$f" || basename "$f" | sed -E 's/-v[0-9]+-(arch|kbuild.*)\.txt$//'
+          done | sort -u)"
+          failed_json="$(printf '%s' "$failed_variants" | jq -R -s 'split("\n") | map(select(length > 0))')"
+          if [[ -n "$failed_variants" ]]; then
+            echo "Excluding variants with failed cells from versions.json: $failed_variants"
+          fi
           echo "$MATRIX_JSON" | jq \
             --arg kv "$KERNEL_VERSION" \
             --argjson run "${{ github.run_number }}" \
-            '{kernel_version: $kv, run: $run, variants: ([.include[] | {(.variant): .src_tag}] | add)}' \
+            --argjson failed "$failed_json" \
+            '{kernel_version: $kv, run: $run, variants: ([.include[] | select(.variant as $v | ($failed | index($v)) == null) | {(.variant): .src_tag}] | add // {})}' \
             > out/versions.json
           test -s out/versions.json || { echo "::error::versions.json is empty" >&2; exit 1; }
           cat out/versions.json
@@ -433,6 +453,7 @@ jobs:
       - name: Create stable release with all artifacts
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_SERIES: ${{ needs.generate-matrix.outputs.series }}
         run: |
           # NOTE: no --target flag on purpose. gh release create --target <sha>
           # 403s ("Resource not accessible by integration") whenever the target
@@ -457,7 +478,7 @@ jobs:
           fi
           for attempt in 1 2 3; do
             if gh release create "$tag" \
-                --title "CachyOS kernels ${{ needs.generate-matrix.outputs.series }} ($tag)" \
+                --title "CachyOS kernels ${RELEASE_SERIES} ($tag)" \
                 --notes-file release-notes.md \
                 "${files[@]}"; then
               rc=0

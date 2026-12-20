@@ -286,6 +286,9 @@ jobs:
       - name: Create custom release
         env:
           GH_TOKEN: ${{ github.token }}
+          CUSTOM_VARIANT: ${{ inputs.variant }}
+          CUSTOM_ISA_LABEL: ${{ needs.resolve.outputs.isa_label }}
+          CUSTOM_LTO: ${{ inputs.lto }}
         run: |
           # NOTE: no --target flag, same reason as weekly-build.yml: with a
           # target commit that differs from the default branch in
@@ -295,7 +298,7 @@ jobs:
           # --prerelease at create time: a custom build must never become
           # the repo "latest" release - the auto-updater resolves
           # /releases/latest and expects a weekly-* stable tag there.
-          tag="custom-${{ inputs.variant }}-${{ needs.resolve.outputs.isa_label }}-${{ inputs.lto }}-${{ github.run_number }}"
+          tag="custom-${CUSTOM_VARIANT}-${CUSTOM_ISA_LABEL}-${CUSTOM_LTO}-${{ github.run_number }}"
           shopt -s nullglob
           files=(pkgs/*)
           if gh release view "$tag" >/dev/null 2>&1; then
@@ -306,7 +309,7 @@ jobs:
           fi
           for attempt in 1 2 3; do
             if gh release create "$tag" \
-                --title "Custom ${{ inputs.variant }} ${{ needs.resolve.outputs.isa_label }} ${{ inputs.lto }} ($tag)" \
+                --title "Custom ${CUSTOM_VARIANT} ${CUSTOM_ISA_LABEL} ${CUSTOM_LTO} ($tag)" \
                 --notes-file release-notes.md \
                 --prerelease \
                 "${files[@]}"; then
