@@ -20,6 +20,11 @@ on:
 permissions:
   contents: read
 
+# Superseded pushes/PR updates cancel their stale validate run.
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint:
     name: Lint scripts & configs

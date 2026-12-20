@@ -32,7 +32,7 @@ on:
         description: "Compiler/LTO mode (none=GCC, thin/thin-dist/full=Clang+LLVM)"
         type: choice
         options: [none, thin, thin-dist, full]
-        default: thin
+        default: none
       use_kcfi:
         description: "Enable kernel CFI (needs a Clang LTO mode; mirrors upstream _use_kcfi, default off)"
         type: boolean
@@ -62,6 +62,11 @@ on:
 
 permissions:
   contents: read
+
+# Serialize identical targets; different tunings can still run in parallel.
+concurrency:
+  group: custom-${{ github.ref }}-${{ inputs.variant }}-${{ inputs.cpu_tuning }}-${{ inputs.lto }}
+  cancel-in-progress: false
 
 jobs:
   resolve:
@@ -120,7 +125,7 @@ jobs:
   custom-kbuild:
     name: Custom ${{ inputs.variant }} ${{ needs.resolve.outputs.isa_label }} ${{ inputs.lto }}
     needs: resolve
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 350
     env:
       VARIANT: ${{ inputs.variant }}

@@ -56,6 +56,12 @@ on:
 permissions:
   contents: read
 
+# Serialize weekly runs on a ref: overlapping dispatches would race the
+# stable release tag and versions.json by completion order.
+concurrency:
+  group: weekly-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   generate-matrix:
     name: Generate build matrix
@@ -139,6 +145,8 @@ jobs:
       - name: Build in archlinux container (makepkg)
         id: build
         run: |
+          # Image pinned by digest so a rolling Arch update cannot break
+          # cells mid-week (bump deliberately; digest from Dec 2026).
           docker run --rm \
             -e VARIANT="${{ matrix.variant }}" \
             -e PKGBUILD_DIR="${{ matrix.pkgbuild_dir }}" \
@@ -160,7 +168,7 @@ jobs:
             -v "$GITHUB_WORKSPACE":/work \
             -w /work \
             -v "$GITHUB_WORKSPACE/ccache":/ccache \
-            archlinux:base-devel \
+            archlinux:base-devel@sha256:77c25013573c376b92eb96021aa0e2920d7430c0cb81c44dcfe98838d4b05b4a \
             bash scripts/run-arch-build.sh
 
       - name: Record cell status
@@ -205,7 +213,7 @@ jobs:
     name: Kbuild ${{ matrix.variant }} ${{ matrix.isa }}${{ matrix.suffix }} (.deb+.rpm)
     needs: generate-matrix
     if: needs.generate-matrix.outputs.changed == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
       fail-fast: false
