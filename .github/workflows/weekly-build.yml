@@ -387,23 +387,29 @@ jobs:
           MATRIX_JSON: ${{ needs.generate-matrix.outputs.matrix_kbuild }}
           KERNEL_VERSION: ${{ needs.generate-matrix.outputs.kernel_version }}
         run: |
-          # Only variants whose cells all succeeded (or were skipped for
-          # drift) enter the manifest. Recording a variant with failed
-          # cells would make the next freshness gate skip its rebuild
-          # until upstream moves again.
-          failed_variants="$(for f in *-arch.txt *-kbuild*.txt; do
+          # Only variants with at least one ok/skipped cell status and no
+          # failed cell enter the manifest. Recording a variant with
+          # failed - or missing (cancelled-before-record) - cells would
+          # make the next freshness gate skip its rebuild until upstream
+          # moves again.
+          ok_variants="$(for f in *-arch.txt *-kbuild*.txt; do
+            [ -f "$f" ] || continue
+            grep -q '^ok' "$f" || grep -q '^skipped:' "$f" || continue
+            basename "$f" | sed -E 's/-v[0-9]+-(arch|kbuild.*)\.txt$//'
+          done | sort -u)"
+          bad_variants="$(for f in *-arch.txt *-kbuild*.txt; do
             [ -f "$f" ] || continue
             grep -q '^ok' "$f" || grep -q '^skipped:' "$f" || basename "$f" | sed -E 's/-v[0-9]+-(arch|kbuild.*)\.txt$//'
           done | sort -u)"
-          failed_json="$(printf '%s' "$failed_variants" | jq -R -s 'split("\n") | map(select(length > 0))')"
-          if [[ -n "$failed_variants" ]]; then
-            echo "Excluding variants with failed cells from versions.json: $failed_variants"
-          fi
+          ok_json="$(printf '%s' "$ok_variants" | jq -R -s 'split("\n") | map(select(length > 0))')"
+          bad_json="$(printf '%s' "$bad_variants" | jq -R -s 'split("\n") | map(select(length > 0))')"
+          echo "versions.json includes variants with all-ok cells only; failed around: $bad_variants"
           echo "$MATRIX_JSON" | jq \
             --arg kv "$KERNEL_VERSION" \
             --argjson run "${{ github.run_number }}" \
-            --argjson failed "$failed_json" \
-            '{kernel_version: $kv, run: $run, variants: ([.include[] | select(.variant as $v | ($failed | index($v)) == null) | {(.variant): .src_tag}] | add // {})}' \
+            --argjson ok "$ok_json" \
+            --argjson bad "$bad_json" \
+            '{kernel_version: $kv, run: $run, variants: ([.include[] | select(.variant as $v | (($ok | index($v)) != null) and (($bad | index($v)) == null)) | {(.variant): .src_tag}] | add // {})}' \
             > out/versions.json
           test -s out/versions.json || { echo "::error::versions.json is empty" >&2; exit 1; }
           cat out/versions.json
