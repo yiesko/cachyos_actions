@@ -99,14 +99,22 @@ jobs:
           INPUT_VARIANTS: ${{ inputs.variants }}
           INPUT_ISA_LEVELS: ${{ inputs.isa_levels }}
           INPUT_LTO_VARIANTS: ${{ inputs.lto_variants }}
+          INPUT_EVENT_NAME: ${{ github.event_name }}
         run: |
           args=()
           if [[ "$INPUT_FORCE_REBUILD" == "true" ]]; then args+=(--force); fi
           if [[ "$INPUT_BUILD_LTO" == "true" ]]; then args+=(--build-lto); fi
+          # On schedule the inputs context is empty. Omit --lto-variants
+          # entirely there so the script's argparse default (all
+          # variants, same list as the dispatch default) applies.
+          # Passing "" used to generate a base-only matrix with no
+          # thin/full cells on scheduled runs (observed weekly-67).
+          if [[ -n "$INPUT_LTO_VARIANTS" || "$INPUT_EVENT_NAME" != "schedule" ]]; then
+            args+=(--lto-variants "$INPUT_LTO_VARIANTS")
+          fi
           python3 scripts/generate-matrix.py \
             --variants "$INPUT_VARIANTS" \
             --isa "$INPUT_ISA_LEVELS" \
-            --lto-variants "$INPUT_LTO_VARIANTS" \
             "${args[@]}"
 
   # ------------------------------------------------------------------
@@ -240,7 +248,9 @@ jobs:
       SCHEDULER: ${{ matrix.scheduler }}
       ISA_NUM: ${{ matrix.isa_num }}
       MARCH: ${{ matrix.march }}
-      BUILDER_SUFFIX: ${{ inputs.builder_suffix }}
+      # Schedule runs have an empty inputs context; without this the
+      # scheduled matrices would lose the -yieskow suffix (weekly-67).
+      BUILDER_SUFFIX: ${{ github.event_name == 'schedule' && '-yieskow' || inputs.builder_suffix }}
       PKGBUILD_SHA: ${{ matrix.pkgbuild_sha }}
       LINUX_COMMIT: ${{ matrix.linux_commit }}
       PATCHES_SHA: ${{ matrix.patches_sha }}
