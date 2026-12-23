@@ -86,6 +86,22 @@ if [[ "$_n_src" =~ ^[0-9]+$ && "$_n_sums" =~ ^[0-9]+$ ]] && (( _n_src > _n_sums 
   echo "package-arch: padded b2sums with $(( _n_src - _n_sums )) SKIP entrie(s) (${_n_src} sources vs ${_n_sums} sums)."
 fi
 
+# SKIP integrity for kernel-patches sources: their URLs track upstream
+# master, which moves independently of the PKGBUILD bump that computed
+# b2sums (observed weekly-67: the prjc patch changed on master after
+# the 7.4.0 PKGBUILD sums were computed, and makepkg aborted at the
+# validity check before prepare() even ran). Patch content is recorded
+# in cell provenance; a patch that no longer applies still fails
+# loudly in prepare().
+_patch_skip="$(bash -c 'source ./PKGBUILD >/dev/null 2>&1; for _i in "${!source[@]}"; do case "${source[$_i]}" in *kernel-patches*) printf "%s\n" "$_i";; esac; done' 2>/dev/null || true)"
+# shellcheck disable=SC2086 # word-splitting of the index list is intended
+for _i in ${_patch_skip}; do
+  printf "b2sums[%s]='SKIP'\n" "$_i" >> PKGBUILD
+done
+if [[ -n "${_patch_skip}" ]]; then
+  echo "package-arch: b2sums SKIP for kernel-patches sources (master drifts independently of PKGBUILD sums)."
+fi
+
 echo "Building ${VARIANT} at x86-64-v${ISA_NUM} (_cpusched=${_cpusched}) ..."
 # makepkg's own source=() download uses curl without retry; a single
 # CDN hiccup under 70 parallel cells killed hardened v1 in weekly-25
