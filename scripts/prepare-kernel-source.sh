@@ -105,12 +105,21 @@ KCONFIG_MODE="${KCONFIG_MODE:-generic}" \
 bash "${SCRIPTS_DIR}/configure-kernel.sh" "$SRCDIR" "$PKGBUILD_DIR" "$SCHEDULER" "$ISA_NUM"
 
 # Fail loudly if olddefconfig silently dropped Rust symbols the base
-# config asked for (toolchain missing at config time).
-if [[ "$BASE_RUST" != "0" ]] && ! grep -q '^CONFIG_RUST=y' "${SRCDIR}/.config"; then
+# config asked for (toolchain missing at config time). Exempt the one
+# deliberate case: old-series trees whose CONFIG_RUST depends on !LTO
+# when DEBUG_INFO_BTF=y, where configure-kernel.sh disables Rust on
+# LTO cells explicitly (RUST_LTO_CONFLICT note there) to keep
+# BTF/sched-ext instead of losing the whole cell.
+RUST_LTO_CONFLICT=0
+if [[ "${USE_LTO:-none}" != "none" ]] \
+   && grep -q 'PAHOLE_HAS_LANG_EXCLUDE && !LTO' "${SRCDIR}/init/Kconfig"; then
+  RUST_LTO_CONFLICT=1
+fi
+if [[ "$BASE_RUST" != "0" && "$RUST_LTO_CONFLICT" != "1" ]] && ! grep -q '^CONFIG_RUST=y' "${SRCDIR}/.config"; then
   echo "error: base config requested CONFIG_RUST=y but it was dropped by olddefconfig - rustc/bindgen missing at config time (see ensure-rust-bindgen.sh)." >&2
   exit 1
 fi
-if [[ "$BASE_BINDER_RUST" != "0" ]] && ! grep -q '^CONFIG_ANDROID_BINDER_IPC_RUST=y' "${SRCDIR}/.config"; then
+if [[ "$BASE_BINDER_RUST" != "0" && "$RUST_LTO_CONFLICT" != "1" ]] && ! grep -q '^CONFIG_ANDROID_BINDER_IPC_RUST=y' "${SRCDIR}/.config"; then
   echo "error: base config requested ANDROID_BINDER_IPC_RUST=y but it was dropped by olddefconfig - see CONFIG_RUST check above." >&2
   exit 1
 fi

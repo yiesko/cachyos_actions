@@ -193,6 +193,24 @@ case "${USE_LTO:-none}" in
 esac
 echo "Selected LTO mode: ${USE_LTO:-none}."
 
+# Old-series trees (6.18 LTS) still carry the RUST dependency
+#   !DEBUG_INFO_BTF || (PAHOLE_HAS_LANG_EXCLUDE && !LTO)
+# With DEBUG_INFO_BTF forced on below (SCHED_CLASS_EXT needs it), an
+# LTO cell on such a tree loses CONFIG_RUST at olddefconfig even
+# though the toolchain probe passes (verified on 6.18.69: `make
+# rustavailable` succeeds while olddefconfig drops RUST). Newer
+# CachyOS tarballs (7.3.10+) dropped the !LTO clause and keep all
+# three. Keep BTF/sched-ext and disable Rust explicitly on affected
+# LTO cells (loud warning) instead of failing the whole cell at the
+# retention assert below; the assert exemption keys off this flag.
+RUST_LTO_CONFLICT=0
+if [[ "${USE_LTO:-none}" != "none" && "$BASE_RUST" != "0" ]] \
+   && grep -q 'PAHOLE_HAS_LANG_EXCLUDE && !LTO' init/Kconfig; then
+  RUST_LTO_CONFLICT=1
+  echo "warning: this tree's CONFIG_RUST depends on !LTO when DEBUG_INFO_BTF=y (old-series Kconfig); disabling CONFIG_RUST for the ${USE_LTO} cell to keep BTF/sched-ext." >&2
+  cfg -d CONFIG_RUST
+fi
+
 # QR-code panic screen - mirrors the PKGBUILD's unconditional toggle
 # (the shipped base config only has the kmsg screen).
 cfg --set-str DRM_PANIC_SCREEN qr_code \
@@ -245,15 +263,15 @@ echo "LTO retention: ${_want_lto}=y confirmed."
 # and silently disables RUST (plus dependents such as the Rust binder
 # driver) when the toolchain is missing or unusable. Callers must run
 # ensure-rust-bindgen.sh first (prepare-kernel-source.sh does).
-if [[ "$BASE_RUST" != "0" ]] && ! grep -q '^CONFIG_RUST=y' .config; then
+if [[ "$BASE_RUST" != "0" && "$RUST_LTO_CONFLICT" != "1" ]] && ! grep -q '^CONFIG_RUST=y' .config; then
   echo "error: base config requested CONFIG_RUST=y but it was dropped by olddefconfig - install a usable Rust toolchain (scripts/ensure-rust-bindgen.sh) before configuring." >&2
   exit 1
 fi
-if [[ "$BASE_BINDER_RUST" != "0" ]] && ! grep -q '^CONFIG_ANDROID_BINDER_IPC_RUST=y' .config; then
+if [[ "$BASE_BINDER_RUST" != "0" && "$RUST_LTO_CONFLICT" != "1" ]] && ! grep -q '^CONFIG_ANDROID_BINDER_IPC_RUST=y' .config; then
   echo "error: base config requested ANDROID_BINDER_IPC_RUST=y but it was dropped by olddefconfig - see the CONFIG_RUST check above." >&2
   exit 1
 fi
-if [[ "$BASE_RUST" != "0" ]]; then
+if [[ "$BASE_RUST" != "0" && "$RUST_LTO_CONFLICT" != "1" ]]; then
   echo "CONFIG_RUST=y retained after olddefconfig."
 fi
 
